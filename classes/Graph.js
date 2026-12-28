@@ -1,7 +1,7 @@
 var ObjectId = require('bson-objectid');
 import functions from '../lib/functions.js';
 import settings from '../lib/settings.js';
-import { Jimp } from "jimp";
+import Scheduler from './Scheduler.js';
 
 
 export default class Graph {
@@ -12,6 +12,7 @@ export default class Graph {
     this.nodes = [];
     this.selectedNode = null;
     this.viewedNode = null;
+    this.scheduler = new Scheduler();
 
     this.title = 'New Graph';
     this.isPublic = true;
@@ -33,8 +34,13 @@ export default class Graph {
   createNode(className, classObject, x, y, settings, run) {
     let node = new classObject(className, this, x, y, settings);
     this.nodes.push(node);
+
+    // node.run() asks the scheduler to run the node, node.execute() really runs it
+    node.execute = node.run;
+    node.run = () => this.scheduler.requestSoon(node);
+
     if (run) {
-      node.run(null);
+      this.scheduler.request(node, null);
     }
     return node;
   }
@@ -45,6 +51,7 @@ export default class Graph {
       return n != node;
     })
 
+    this.scheduler.remove(node);
     node.delete();
   }
 
@@ -125,7 +132,18 @@ export default class Graph {
       }
     })
 
-    // create connections
+    // create connections, then run all nodes
+    this.scheduler.load(() => this.createConnections(), () => this.nodes);
+
+    // view output node
+    const outputNode = this.getOutputNode();
+    if (outputNode) {
+      this.viewNode(outputNode);
+    }
+  }
+
+
+  createConnections() {
     this.nodes.forEach(node => {
       for (let n = 0; n < node.outputs.length; n++) {
         if (node.tempJson.outputs[n]) {
@@ -151,35 +169,13 @@ export default class Graph {
         }
       }
     })
-
-    // run root nodes
-    let rootNodes = [];
-    this.nodes.forEach(node => {
-      let isRoot = true;
-      node.inputs.forEach(input => {
-        if (input.parent) {
-          isRoot = false;
-        }
-      })
-
-      if (isRoot) {
-        rootNodes.push(node);
-      }
-    })
-
-    rootNodes.forEach(node => {
-      node.run();
-    })
-
-    // view output node
-    const outputNode = this.getOutputNode();
-    if (outputNode) {
-      this.viewNode(outputNode);
-    }
   }
 
 
-  getThumbnail() {
+  async getThumbnail() {
+    // don't save an image that is about to be replaced
+    await this.scheduler.whenIdle(15000);
+
     return new Promise((resolve, reject) => {
 
       const outputNode = this.getOutputNode();

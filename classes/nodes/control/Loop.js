@@ -22,7 +22,7 @@ export default class Loop extends NodeImage {
       new LoopOutputImageLoopInput(this, 2, 'Loop Start')
     ];
 
-    this.isRunning = false;
+    this.isLoop = true;
 
     this.numLoops = typeof settings.numLoops !== 'undefined' ? settings.numLoops : 1;
   }
@@ -37,96 +37,50 @@ export default class Loop extends NodeImage {
   }
 
 
-  run(inputThatTriggered) {
+  // iterations are run by classes/Scheduler.js, which uses the functions below
 
-    if (inputThatTriggered == this.inputs[0] || inputThatTriggered == this.inputs[1]) {
-
-      if (!this.isRunning) {
-
-        // start running
-        if (this.inputs[0].image && !isNaN(this.numLoops) && this.outputs[2].connections.length && this.inputs[2].parent) {
-
-          this.isRunning = true;
-          this.bg.classList.add('running');
-          this.runTimer = Date.now();
-
-          if (this.isInsideALoop) {
-            this.runLoop(inputThatTriggered);
-          } else {
-            // add delay so that running color shows up
-            setTimeout(() => {
-              this.runLoop(inputThatTriggered);
-            }, 0);
-          }
-
-        } else {
-          this.runTimer = Date.now();
-          this.image = null;
-          super.run(inputThatTriggered);
-        }
-      }
-    } else {
-      // called from loop end input
-      // do nothing if running
-      // if not running run
-      //
-      // can cause infinite loop
-      //
-      // if (!this.isRunning) {
-      //   this.run(this.inputs[0]);
-      // }
-    }
+  canLoop() {
+    return Boolean(this.inputs[0].image && !isNaN(this.numLoops) && this.outputs[2].connections.length && this.inputs[2].parent);
   }
 
 
-  runLoop(inputThatTriggered) {
-    let numLoops = this.numLoops;
-    if (this.inputs[1].number != null) {
-      numLoops = this.inputs[1].number;
-    }
-    numLoops = Math.max(1, numLoops);
+  getNumLoops() {
+    return Math.max(1, this.inputs[1].number != null ? this.inputs[1].number : this.numLoops);
+  }
 
-    for (let n = 0; n < numLoops; n++) {
 
-      let image;
-      if (n == 0) {
-        image = this.inputs[0].image.clone();
-      } else {
-        if (this.inputs[2].image) {
-          image = this.inputs[2].image.clone();
-        } else {
-          image = null;
-        }
-      }
+  onLoopStart() {
+    this.bg.classList.add('running');
+    this.runTimer = Date.now();
+  }
 
-      // run loop num output
-      this.outputs[1].connections.forEach(input => {
-        input.number = n;
-        input.runNode();
-      })
 
-      // run loop start output
-      this.outputs[2].connections.forEach(input => {
-        if (image) {
-          input.image = image;
-          input.runNode();
-        } else {
-          input.image = null;
-          input.runNode();
-        }
-      })
+  startIteration(n) {
+    if (n == 0) {
+      // left over from last time
+      this.inputs[2].image = null;
     }
 
-    // loop finished
-    // get loop end image and set image
-    if (this.inputs[2].image) {
-      this.image = this.inputs[2].image.clone();
-    } else {
-      this.image = null;
-    }
-    super.run(inputThatTriggered);
+    const source = n == 0 ? this.inputs[0].image : this.inputs[2].image;
+    const image = source ? source.clone() : null;
 
-    this.isRunning = false;
+    // increment
+    this.outputs[1].connections.forEach(input => {
+      input.number = n;
+      input.runNode();
+    })
+
+    // loop start
+    this.outputs[2].connections.forEach(input => {
+      input.image = image;
+      input.runNode();
+    })
+  }
+
+
+  onLoopEnd() {
+    this.image = this.canLoop() && this.inputs[2].image ? this.inputs[2].image.clone() : null;
+    super.run(null);
   }
 
 

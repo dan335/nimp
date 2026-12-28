@@ -77,7 +77,6 @@ export default class LoopOutputImageLoopInput extends OutputImage {
     this.node.isInsideALoop = functions.isInsideALoop(this.node);
     inputConnection.node.isInsideALoop = functions.isInsideALoop(inputConnection.node);
 
-    this.node.passToChildren();
-    //this.node.run();
+    this.node.graph.scheduler.connectionMade(this, inputConnection);
   }
 }

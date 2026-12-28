@@ -34,7 +34,7 @@ export default class UrlImage extends NodeImage {
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
-    Jimp.read(this.url).then(image => {
+    return Jimp.read(this.url).then(image => {
       this.image = image;
       super.run(inputThatTriggered);
     }).catch(error => {

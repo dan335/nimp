@@ -25,6 +25,7 @@ export default class Counter extends NodeNumber {
     ];
 
     this.number = -1;
+    this.runsForEveryInput = true;
   }
 
 

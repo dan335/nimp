@@ -73,7 +73,7 @@ export default class Text extends NodeImage {
       string = this.inputs[2].string;
     }
 
-    loadFont(this.font).then(font => {
+    return loadFont(this.font).then(font => {
       if (!hasWidth) {
         width = measureText(font, string);
       }

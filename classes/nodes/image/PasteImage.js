@@ -38,7 +38,7 @@ export default class PasteImage extends NodeImage {
       reader.onload = (event) => {
         Jimp.read(event.target.result).then(image => {
           this.image = image;
-          super.run(null);
+          this.graph.scheduler.batch(() => super.run(null));
         })
       }
 

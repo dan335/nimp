@@ -135,6 +135,11 @@ export default class Node {
   }
 
 
+  onRunError() {
+    this.bg.classList.remove('running');
+  }
+
+
   deselect() {
     this.bg.classList.remove('selected');
     this.graph.component.setState({properties:null});

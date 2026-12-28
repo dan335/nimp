@@ -81,6 +81,12 @@ export default class NodeImage extends Node {
   }
 
 
+  onRunError() {
+    this.image = null;
+    NodeImage.prototype.run.call(this, null);
+  }
+
+
   renderPreview() {
     // debounced, so the image may have been cleared since this was scheduled
     if (!this.image) return;

@@ -32,7 +32,7 @@ export default class ImageUpload extends NodeImage {
     if (this.base64) {
       this.bg.classList.add('running');
       this.runTimer = Date.now();
-      Jimp.read(this.base64).then(image => {
+      return Jimp.read(this.base64).then(image => {
         this.image = image;
         super.run(inputThatTriggered);
       })

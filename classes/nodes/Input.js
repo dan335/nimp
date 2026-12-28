@@ -70,7 +70,12 @@ export default class Input extends Connection {
 
   runNode() {
     // run node.  pass this so node knows which input triggered it
-    this.node.run(this);
+    const scheduler = this.node.graph.scheduler;
+    if (scheduler) {
+      scheduler.request(this.node, this);
+    } else {
+      this.node.run(this);
+    }
   }
 
 
