@@ -28,8 +28,12 @@ export default class GraphView extends React.Component {
     this.svgZoom = 1;
     this.svgLastMousePos = {x:0,y:0};
 
-    this.startDraggingNewNode = this.startDraggingNewNode.bind(this);
-    this.createNewNode = this.createNewNode.bind(this);
+    this.newNodeDrag = null;  // set while a node is dragged in from the list
+    this.ghostRef = React.createRef();
+    this.onNewNodeMove = this.onNewNodeMove.bind(this);
+    this.onNewNodeUp = this.onNewNodeUp.bind(this);
+    this.onNewNodeKeyDown = this.onNewNodeKeyDown.bind(this);
+    this.cancelNewNodeDrag = this.cancelNewNodeDrag.bind(this);
 
     this.graphProperties = null;  // link to GraphProperties.jsx
   }
@@ -102,6 +106,7 @@ export default class GraphView extends React.Component {
 
 
   componentWillUnmount() {
+    this.cancelNewNodeDrag();
     window.removeEventListener("resize", this.resize.bind(this));
   }
 
@@ -202,13 +207,7 @@ export default class GraphView extends React.Component {
 
     } else {
       if (this.mouseState) {
-        if (this.mouseState.type == 'draggingNewNode') {
-          const svgPos = functions.getPointOnSvg(event, this.svg);
-          this.createNewNode(this.mouseState.data.className, this.mouseState.data.classObject, svgPos.x, svgPos.y);
-          isClick = false;
-          event.stopPropagation();
-
-        } else if (this.mouseState.type == 'draggingNode') {
+        if (this.mouseState.type == 'draggingNode') {
           isClick = false;
           event.stopPropagation();
 
@@ -346,26 +345,128 @@ export default class GraphView extends React.Component {
 
   renderNodeButton(node) {
     return (
-      <div key={node.title} className="nodeButtonContainer">
-        <div className="nodeButton" onMouseEnter={(event) => {event.target.nextSibling.classList.add('show')}} onMouseLeave={() => {event.target.nextSibling.classList.remove('show')}} onMouseDown={() => {this.startDraggingNewNode(node)}}>
-          {node.title}
-        </div>
-        <div className="nodeButtonDrag">drag</div>
+      <div key={node.title} className="nodeButton newNodeButton" title="Drag onto the graph, or click to add" onPointerDown={(event) => {this.startDraggingNewNode(event, node)}}>
+        {node.title}
       </div>
     )
   }
 
-  startDraggingNewNode(node) {
-    this.mouseState = {
-      type: 'draggingNewNode',
-      data: node
+
+  // Dragging a new node in from the list.  Outside of the graph a ghost follows
+  // the pointer.  Over the graph it is replaced by the real node, which doesn't
+  // run until it is dropped.
+  startDraggingNewNode(event, nodeType) {
+    if (event.button != 0 || this.newNodeDrag) return;
+
+    this.newNodeDrag = {
+      nodeType: nodeType,
+      pointerId: event.pointerId,
+      origin: {x: event.clientX, y: event.clientY},
+      hasMoved: false,
+      node: null
     };
+
+    window.addEventListener('pointermove', this.onNewNodeMove);
+    window.addEventListener('pointerup', this.onNewNodeUp);
+    window.addEventListener('pointercancel', this.cancelNewNodeDrag);
+    window.addEventListener('blur', this.cancelNewNodeDrag);
+    window.addEventListener('keydown', this.onNewNodeKeyDown);
   }
 
 
-  createNewNode(className, classObject, x, y) {
-    const node = this.graph.createNode(className, classObject, x, y, {}, true);
-    this.graph.selectNode(node);
+  onNewNodeMove(event) {
+    const drag = this.newNodeDrag;
+    if (!drag || event.pointerId != drag.pointerId) return;
+
+    if (!drag.hasMoved) {
+      if (Math.hypot(event.clientX - drag.origin.x, event.clientY - drag.origin.y) < 5) return;
+      drag.hasMoved = true;
+      document.body.classList.add('draggingNewNode');
+    }
+
+    const rect = this.svg.getBoundingClientRect();
+    const isOverGraph = event.clientX >= rect.left && event.clientX < rect.right && event.clientY >= rect.top && event.clientY < rect.bottom;
+
+    if (isOverGraph) {
+      const pos = functions.getPointOnSvg(event, this.svg);
+      if (drag.node) {
+        drag.node.x = pos.x - settings.nodeWidth / 2;
+        drag.node.y = pos.y - settings.nodeHeight / 2;
+        drag.node.g.setAttributeNS(null, 'transform', 'translate('+drag.node.x+' '+drag.node.y+')');
+      } else {
+        drag.node = this.graph.createNode(drag.nodeType.className, drag.nodeType.classObject, pos.x, pos.y, {}, false);
+      }
+    } else if (drag.node) {
+      this.graph.deleteNode(drag.node);
+      drag.node = null;
+    }
+
+    const ghost = this.ghostRef.current;
+    ghost.style.display = isOverGraph ? 'none' : 'block';
+    ghost.textContent = drag.nodeType.title;
+    // same size as the node will have in the graph
+    ghost.style.transform = `translate(${event.clientX}px, ${event.clientY}px) scale(${this.svg.getScreenCTM().a}) translate(-50%, -50%)`;
+  }
+
+
+  onNewNodeUp(event) {
+    const drag = this.newNodeDrag;
+    if (!drag || event.pointerId != drag.pointerId) return;
+
+    this.onNewNodeMove(event);
+    const node = drag.hasMoved ? drag.node : this.createNodeInCenter(drag.nodeType);
+    this.endNewNodeDrag();
+
+    if (node) {
+      this.graph.scheduler.request(node, null);
+      this.graph.selectNode(node);
+    }
+  }
+
+
+  onNewNodeKeyDown(event) {
+    if (event.key == 'Escape') {
+      this.cancelNewNodeDrag();
+    }
+  }
+
+
+  cancelNewNodeDrag() {
+    if (this.newNodeDrag && this.newNodeDrag.node) {
+      this.graph.deleteNode(this.newNodeDrag.node);
+    }
+    this.endNewNodeDrag();
+  }
+
+
+  endNewNodeDrag() {
+    this.newNodeDrag = null;
+    document.body.classList.remove('draggingNewNode');
+    if (this.ghostRef.current) {
+      this.ghostRef.current.style.display = 'none';
+    }
+
+    window.removeEventListener('pointermove', this.onNewNodeMove);
+    window.removeEventListener('pointerup', this.onNewNodeUp);
+    window.removeEventListener('pointercancel', this.cancelNewNodeDrag);
+    window.removeEventListener('blur', this.cancelNewNodeDrag);
+    window.removeEventListener('keydown', this.onNewNodeKeyDown);
+  }
+
+
+  // in the center of the visible part of the graph, moved diagonally if a node is already there
+  createNodeInCenter(nodeType) {
+    const rect = this.svg.getBoundingClientRect();
+    const pos = functions.getPointOnSvg({clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2}, this.svg);
+    let x = pos.x - settings.nodeWidth / 2;
+    let y = pos.y - settings.nodeHeight / 2;
+
+    while (this.graph.nodes.some(n => Math.abs(n.x - x) < 20 && Math.abs(n.y - y) < 20)) {
+      x += 40;
+      y += 60;
+    }
+
+    return this.graph.createNode(nodeType.className, nodeType.classObject, x + settings.nodeWidth / 2, y + settings.nodeHeight / 2, {}, false);
   }
 
 
@@ -438,7 +539,38 @@ export default class GraphView extends React.Component {
           </div>
         </div>
 
+        <div id="newNodeGhost" ref={this.ghostRef} />
+
         <style jsx global>{`
+          #newNodeGhost {
+            display: none;
+            position: fixed;
+            left: 0;
+            top: 0;
+            z-index: 100;
+            width: ${settings.nodeWidth}px;
+            height: ${settings.nodeHeight}px;
+            line-height: ${settings.nodeHeight}px;
+            background-color: ${settings.nodeBackgroundColor};
+            color: #fff;
+            text-align: center;
+            white-space: nowrap;
+            transform-origin: 0 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+            opacity: 0.85;
+            pointer-events: none;
+          }
+
+          body.draggingNewNode, body.draggingNewNode * {
+            cursor: grabbing !important;
+            user-select: none;
+          }
+
+          body.draggingNewNode #svgContainer {
+            outline: 2px solid hsl(209, 60%, 50%);
+            outline-offset: -2px;
+          }
+
           #mainContainer {
             display: grid;
             grid-template-rows: 36px auto;
@@ -498,10 +630,6 @@ export default class GraphView extends React.Component {
             margin-bottom: 2px;
           }
 
-          .nodeButtonContainer {
-            position: relative;
-          }
-
           .nodeButton {
             padding: 6px 8px;
             background-color: hsl(209, 10%, 30%);
@@ -517,17 +645,11 @@ export default class GraphView extends React.Component {
             background-color: hsl(209, 60%, 40%);
           }
 
-          .nodeButtonDrag {
-            position: absolute;
-            right: -55px;
-            top: 5px;
-            display:none;
-            color: hsl(209, 10%, 60%);
-            z-index: 1;
-          }
-
-          .nodeButtonDrag.show {
-            display:block;
+          .newNodeButton {
+            cursor: grab;
+            user-select: none;
+            /* touch: up and down scrolls the list, sideways drags the node */
+            touch-action: pan-y;
           }
 
           .nodeBg {
