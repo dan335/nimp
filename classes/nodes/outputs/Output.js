@@ -1,8 +1,6 @@
 import NodeImage from '../NodeImage.js';
 import OutputProperties from './OutputProperties.jsx';
 import InputImage from '../InputImage.js';
-import { Jimp } from "jimp";
-var debounce = require('lodash.debounce');
 
 
 
@@ -15,13 +13,10 @@ export default class Output extends NodeImage {
     ];
     this.outputs = [];
 
-    this.base64 = null;
     this.component = null;
 
     this.type = typeof settings.type !== 'undefined' ? settings.type : "image/jpeg";
     this.filename = typeof settings.filename !== 'undefined' ? settings.filename : 'NimpDownload';
-
-    this.debouncedRenderOutput = debounce(this.renderOutput, 80);
   }
 
 
@@ -41,33 +36,13 @@ export default class Output extends NodeImage {
   }
 
 
-  updateComponentWithBase64() {
-    if (this.component) {
-      this.component.setState({base64:this.base64});
-    }
-  }
-
-
   run(inputThatTriggered) {
-    this.debouncedRenderOutput(inputThatTriggered);
-  }
+    this.runTimer = Date.now();
+    this.image = this.inputs[0].image;
+    super.run(inputThatTriggered);
 
-
-  renderOutput(inputThatTriggered) {
-    if (this.inputs[0].image) {
-      this.bg.classList.add('running');
-      this.runTimer = Date.now();
-      this.image = this.inputs[0].image;
-      const base64 = this.inputs[0].image.clone().getBase64(this.type);
-      this.base64 = base64;
-      super.run(inputThatTriggered);
-      this.updateComponentWithBase64();
-    } else {
-      this.runTimer = Date.now();
-      this.image = null;
-      this.base64 = null;
-      this.updateComponentWithBase64();
-      super.run(inputThatTriggered);
+    if (this.component) {
+      this.component.imageChanged();
     }
   }
 }

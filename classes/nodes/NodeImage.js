@@ -2,7 +2,7 @@ import Node from './Node.js';
 import OutputImage from './OutputImage.js';
 var debounce = require('lodash.debounce');
 import settings from '../../lib/settings.js';
-import { Jimp } from "jimp";
+import { drawImage, createPreview } from '../../lib/canvas.js';
 
 
 
@@ -20,13 +20,7 @@ export default class NodeImage extends Node {
     this.bg.classList.add('viewed');
     const elm = document.getElementById('nodeViewImage');
     if (elm) {
-      if (this.image) {
-        this.image.getBuffer("image/png").then(i => {
-          elm.src = 'data:image/png;base64,'+i.toString('base64');
-        })
-      } else {
-        elm.src = '';
-      }
+      drawImage(elm, this.image);
     }
   }
 
@@ -35,7 +29,7 @@ export default class NodeImage extends Node {
     this.bg.classList.remove('viewed');
     const elm = document.getElementById('nodeViewImage');
     if (elm) {
-      elm.src = '';
+      drawImage(elm, null);
     }
   }
 
@@ -91,9 +85,6 @@ export default class NodeImage extends Node {
     // debounced, so the image may have been cleared since this was scheduled
     if (!this.image) return;
 
-    const image = this.image.clone().resize({ w: settings.nodeWidth });
-    image.getBuffer("image/png").then(i => {
-      this.preview.setAttributeNS(null, 'href', 'data:image/png;base64,'+i.toString('base64'));
-    })
+    this.preview.setAttributeNS(null, 'href', createPreview(this.image, settings.nodeWidth));
   }
 }

@@ -1,4 +1,6 @@
+import React from 'react';
 import Properties from '../Properties.js';
+import { drawImage } from '../../../lib/canvas.js';
 
 
 export default class OutputProperties extends Properties {
@@ -7,14 +9,22 @@ export default class OutputProperties extends Properties {
     super(props);
 
     this.state = {
-      base64: null
+      hasImage: props.node.image ? true : false,
+      isDownloading: false
     }
+
+    this.canvas = React.createRef();
   }
 
 
   componentDidMount() {
     this.props.node.setComponent(this);
-    this.props.node.updateComponentWithBase64();
+    this.imageChanged();
+  }
+
+
+  imageChanged() {
+    this.setState({hasImage: drawImage(this.canvas.current, this.props.node.image)});
   }
 
 
@@ -26,11 +36,21 @@ export default class OutputProperties extends Properties {
   typeChange() {
     const elm = document.getElementById('typeInput');
     this.props.node.type = elm.value;
-    this.props.node.run(null);
   }
 
 
-  downloadImage() {
+  async downloadImage() {
+    const node = this.props.node;
+    if (!node.image || this.state.isDownloading) return;
+
+    this.setState({isDownloading: true});
+    let buffer;
+    try {
+      buffer = await node.image.getBuffer(node.type);
+    } finally {
+      this.setState({isDownloading: false});
+    }
+
     let a = document.createElement('a');
     switch(this.props.node.type) {
       case "image/jpeg":
@@ -46,15 +66,16 @@ export default class OutputProperties extends Properties {
         a.download = this.props.node.filename+'.tif';
         break;
     }
-    a.href = this.state.base64;
+    a.href = URL.createObjectURL(new Blob([buffer], {type: node.type}));
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
 
   renderLink() {
-    if (this.state.base64) {
+    if (this.state.hasImage) {
       return (
-        <button onClick={this.downloadImage.bind(this)}>Download</button>
+        <button disabled={this.state.isDownloading} onClick={this.downloadImage.bind(this)}>{this.state.isDownloading ? 'Creating file...' : 'Download'}</button>
       )
     } else {
       return null;
@@ -62,13 +83,9 @@ export default class OutputProperties extends Properties {
   }
 
   renderImage() {
-    if (this.state.base64) {
-      return (
-        <img src={this.state.base64} style={{maxWidth:'100%', maxHeight:'100%'}}/>
-      )
-    } else {
-      return null;
-    }
+    return (
+      <canvas ref={this.canvas} style={{maxWidth:'100%', maxHeight:'100%', display:'none'}} />
+    )
   }
 
 

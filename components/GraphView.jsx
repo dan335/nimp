@@ -424,7 +424,7 @@ export default class GraphView extends React.Component {
                 <div id="svgHelpText">Click: Select &nbsp;&nbsp; Double Click: Select and View &nbsp;&nbsp; Right Click: Delete</div>
               </div>
               <div id="viewContainer">
-                <img id="nodeViewImage" style={{maxHeight:'100%',maxWidth:'100%',display:'block'}} />
+                <canvas id="nodeViewImage" style={{maxHeight:'100%',maxWidth:'100%',display:'none'}} />
               </div>
             </div>
 
