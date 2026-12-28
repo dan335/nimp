@@ -3,7 +3,8 @@ import SimplexProperties from './SimplexProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import SimplexNoise from 'simplex-noise';
+import { createNoise2D } from 'simplex-noise';
+import alea from 'alea';
 import { Jimp } from "jimp";
 import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
@@ -82,13 +83,13 @@ export default class Simplex extends NodeImage {
 
   writeSimplexToImage(image, seed, scale) {
     const { width, height } = image.bitmap;
-    const simplex = new SimplexNoise(seed);
+    const noise2D = createNoise2D(alea(seed));
     const words = getWords(image);
 
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const noise = Math.round((simplex.noise2D(x*scale, y*scale) + 1) / 2 * 255);
+        const noise = Math.round((noise2D(x*scale, y*scale) + 1) / 2 * 255);
         words[y * width + x] = greyWord(noise);
       }
     }

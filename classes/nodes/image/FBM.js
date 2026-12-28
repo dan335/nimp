@@ -3,7 +3,8 @@ import FBMProperties from './FBMProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import SimplexNoise from 'simplex-noise';
+import { createNoise2D } from 'simplex-noise';
+import alea from 'alea';
 import { Jimp } from "jimp";
 import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
@@ -100,7 +101,7 @@ export default class FBM extends NodeImage {
     octaves = Math.max(1, Math.round(octaves));
 
     const image = new Jimp({ width, height });
-    const simplex = new SimplexNoise(seed);
+    const noise2D = createNoise2D(alea(seed));
 
     const words = getWords(image);
 
@@ -112,7 +113,7 @@ export default class FBM extends NodeImage {
         let maxValue = 0;
 
         for (let i = 0; i < octaves; i++) {
-          total += amplitude * simplex.noise2D(x * scale * frequency, y * scale * frequency);
+          total += amplitude * noise2D(x * scale * frequency, y * scale * frequency);
           maxValue += amplitude;
           amplitude *= gain;
           frequency *= lacunarity;

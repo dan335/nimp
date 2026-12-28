@@ -3,7 +3,8 @@ import CloudNoiseProperties from './CloudNoiseProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import SimplexNoise from 'simplex-noise';
+import { createNoise2D } from 'simplex-noise';
+import alea from 'alea';
 import { Jimp } from "jimp";
 import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
@@ -81,16 +82,16 @@ export default class CloudNoise extends NodeImage {
     scale = Math.max(0.00001, scale);
 
     const image = new Jimp({ width, height });
-    const simplex = new SimplexNoise(seed);
-    const simplex2 = new SimplexNoise(seed + 1);
+    const noise2D = createNoise2D(alea(seed));
+    const warpNoise2D = createNoise2D(alea(seed + 1));
 
     const words = getWords(image);
     const octaves = 6;
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const warpX = simplex2.noise2D(x * scale, y * scale) * warpStrength;
-        const warpY = simplex2.noise2D(x * scale + 100, y * scale + 100) * warpStrength;
+        const warpX = warpNoise2D(x * scale, y * scale) * warpStrength;
+        const warpY = warpNoise2D(x * scale + 100, y * scale + 100) * warpStrength;
 
         let total = 0;
         let amplitude = 1;
@@ -100,7 +101,7 @@ export default class CloudNoise extends NodeImage {
         for (let i = 0; i < octaves; i++) {
           const wx = (x + warpX * 50) * scale * frequency;
           const wy = (y + warpY * 50) * scale * frequency;
-          total += amplitude * simplex.noise2D(wx, wy);
+          total += amplitude * noise2D(wx, wy);
           maxVal += amplitude;
           amplitude *= 0.5;
           frequency *= 2;

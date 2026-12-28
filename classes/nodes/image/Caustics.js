@@ -3,7 +3,8 @@ import CausticsProperties from './CausticsProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import SimplexNoise from 'simplex-noise';
+import { createNoise2D } from 'simplex-noise';
+import alea from 'alea';
 import { Jimp } from "jimp";
 import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
@@ -81,13 +82,13 @@ export default class Caustics extends NodeImage {
     scale = Math.max(0.00001, scale);
 
     const image = new Jimp({ width, height });
-    const simplex = new SimplexNoise(seed);
+    const noise2D = createNoise2D(alea(seed));
 
     // Compute height field from simplex noise
     const heights = new Float32Array(width * height);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        heights[y * width + x] = simplex.noise2D(x * scale, y * scale);
+        heights[y * width + x] = noise2D(x * scale, y * scale);
       }
     }
 
