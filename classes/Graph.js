@@ -2,6 +2,8 @@ var ObjectId = require('bson-objectid');
 import functions from '../lib/functions.js';
 import settings from '../lib/settings.js';
 import Scheduler from './Scheduler.js';
+import NodeImage from './nodes/NodeImage.js';
+import { hasWorkers, runInWorker } from '../lib/worker/pool.js';
 
 
 export default class Graph {
@@ -36,13 +38,30 @@ export default class Graph {
     this.nodes.push(node);
 
     // node.run() asks the scheduler to run the node, node.execute() really runs it
-    node.execute = node.run;
+    const runNode = node.run;
+    node.execute = input => this.executeNode(node, runNode, input);
     node.run = () => this.scheduler.requestSoon(node);
 
     if (run) {
       this.scheduler.request(node, null);
     }
     return node;
+  }
+
+
+  // returns a promise if the node runs in a worker
+  executeNode(node, runNode, input) {
+    if (!(node instanceof NodeImage) || node.runsInPage || !hasWorkers()) {
+      return runNode(input);
+    }
+
+    return runInWorker(node).then(hasRun => {
+      if (hasRun) {
+        node.finishRun();
+      } else {
+        return runNode(input);
+      }
+    });
   }
 
 

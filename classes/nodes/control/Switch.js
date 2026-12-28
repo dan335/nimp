@@ -8,6 +8,7 @@ import InputNumber from '../InputNumber.js';
 export default class Switch extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Switch', SwitchProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputImage(this, 0, 'Input A'),

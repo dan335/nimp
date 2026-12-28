@@ -1,6 +1,8 @@
 import Graph from '../classes/Graph.js';
 import settings from '../lib/settings.js';
 import functions from '../lib/functions.js';
+import startWorker from '../lib/worker/startWorker.js';
+import { setWorkerStarter } from '../lib/worker/pool.js';
 import GraphProperties from '../components/GraphProperties.jsx';
 import TopBar from '../components/TopBar.jsx';
 import Head from 'next/head';
@@ -54,6 +56,7 @@ export default class GraphView extends React.Component {
     //window.addEventListener('mouseup', this.onMouseUp.bind(this));
     this.resize();
 
+    setWorkerStarter(startWorker);
     this.graph = new Graph(this.svg, this);
 
     if (this.props.graphToLoad) {

@@ -2,11 +2,12 @@ import NodeImage from '../NodeImage.js';
 import ImageUploadProperties from './ImageUploadProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
-import { Jimp } from "jimp";
+import { readImage } from '../../../lib/worker/pool.js';
 
 export default class ImageUpload extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'ImageUpload', ImageUploadProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [];
     this.outputs = [
@@ -32,7 +33,7 @@ export default class ImageUpload extends NodeImage {
     if (this.base64) {
       this.bg.classList.add('running');
       this.runTimer = Date.now();
-      return Jimp.read(this.base64).then(image => {
+      return readImage(this.base64).then(image => {
         this.image = image;
         super.run(inputThatTriggered);
       })

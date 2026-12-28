@@ -8,6 +8,7 @@ import InputNumber from '../InputNumber.js';
 export default class IfImage extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Image If', IfImageProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputImage(this, 0, 'Input'),

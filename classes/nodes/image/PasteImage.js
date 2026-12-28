@@ -2,13 +2,13 @@ import NodeImage from '../NodeImage.js';
 import PasteImageProperties from './PasteImageProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
-import { Jimp } from "jimp";
-import fetch from 'isomorphic-unfetch';
+import { readImage } from '../../../lib/worker/pool.js';
 
 
 export default class PasteImage extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Image from Clipboard', PasteImageProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [];
     this.outputs = [
@@ -36,7 +36,7 @@ export default class PasteImage extends NodeImage {
     if (blob) {
       const reader = new FileReader();
       reader.onload = (event) => {
-        Jimp.read(event.target.result).then(image => {
+        readImage(event.target.result).then(image => {
           this.image = image;
           this.graph.scheduler.batch(() => super.run(null));
         })

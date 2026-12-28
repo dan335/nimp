@@ -135,6 +135,12 @@ export default class Node {
   }
 
 
+  onRunStart() {
+    this.bg.classList.add('running');
+    this.runTimer = Date.now();
+  }
+
+
   onRunError() {
     this.bg.classList.remove('running');
   }

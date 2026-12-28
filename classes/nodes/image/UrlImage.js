@@ -2,13 +2,13 @@ import NodeImage from '../NodeImage.js';
 import UrlImageProperties from './UrlImageProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
-import { Jimp } from "jimp";
-import fetch from 'isomorphic-unfetch';
+import { readImage } from '../../../lib/worker/pool.js';
 
 
 export default class UrlImage extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Image from Url', UrlImageProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [];
     this.outputs = [
@@ -34,7 +34,7 @@ export default class UrlImage extends NodeImage {
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
-    return Jimp.read(this.url).then(image => {
+    return readImage(this.url).then(image => {
       this.image = image;
       super.run(inputThatTriggered);
     }).catch(error => {

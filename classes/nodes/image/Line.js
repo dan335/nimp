@@ -12,6 +12,7 @@ import InputNumber from '../InputNumber.js';
 export default class Line extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Line', LineProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputNumber(this, 0, 'Width', 'hasWidthInput'),

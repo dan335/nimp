@@ -3,6 +3,7 @@ import IfColorProperties from './IfColorProperties.jsx';
 import OutputColor from '../OutputColor.js';
 import InputColor from '../InputColor.js';
 import InputNumber from '../InputNumber.js';
+const tinycolor = require("tinycolor2");
 
 
 export default class IfColor extends NodeColor {

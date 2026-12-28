@@ -1,6 +1,7 @@
 import React from 'react';
 import Properties from '../Properties.js';
 import { drawImage } from '../../../lib/canvas.js';
+import { encodeImage } from '../../../lib/worker/pool.js';
 
 
 export default class OutputProperties extends Properties {
@@ -46,7 +47,7 @@ export default class OutputProperties extends Properties {
     this.setState({isDownloading: true});
     let buffer;
     try {
-      buffer = await node.image.getBuffer(node.type);
+      buffer = await encodeImage(node.image, node.type);
     } finally {
       this.setState({isDownloading: false});
     }

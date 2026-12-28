@@ -7,6 +7,7 @@ import InputImage from '../InputImage.js';
 export default class Output extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Output', OutputProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputImage(this, 0, 'Input')

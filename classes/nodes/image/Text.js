@@ -10,6 +10,7 @@ import InputNumber from '../InputNumber.js';
 export default class Text extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Text', TextProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputNumber(this, 0, 'Width', 'hasWidthInput'),

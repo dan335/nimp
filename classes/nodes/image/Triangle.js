@@ -17,6 +17,7 @@ import InputNumber from '../InputNumber.js';
 export default class Triangle extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Triangle', TriangleProperties, settings);
+    this.runsInPage = true;
 
     this.inputs = [
       new InputNumber(this, 0, 'Width', 'hasWidthInput'),

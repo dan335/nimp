@@ -12,6 +12,10 @@ export default class NodeImage extends Node {
 
     this.image = null;
 
+    // true for nodes that can't run in a worker, because they need the page or
+    // run asynchronously, and for nodes that only choose one of their inputs
+    this.runsInPage = false;
+
     this.debouncedRenderPreview = debounce(this.renderPreview, 300);
   }
 
@@ -51,7 +55,19 @@ export default class NodeImage extends Node {
   }
 
 
+  // subclasses set this.image and then call this
   run(inputThatTriggered) {
+    if (this.onFinished) {
+      // running in a worker
+      this.onFinished();
+    } else {
+      this.finishRun();
+    }
+  }
+
+
+  // show the image and run children
+  finishRun() {
     this.timer.textContent = (Date.now() - this.runTimer) + 'ms';
     this.bg.classList.remove('running');
 
@@ -77,7 +93,7 @@ export default class NodeImage extends Node {
 
   onRunError() {
     this.image = null;
-    NodeImage.prototype.run.call(this, null);
+    this.finishRun();
   }
 
 
