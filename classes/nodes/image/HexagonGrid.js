@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class HexagonGrid extends NodeImage {
@@ -66,8 +67,8 @@ export default class HexagonGrid extends NodeImage {
       gap = this.inputs[3].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     cellSize = Math.max(1, cellSize);
     gap = Math.max(0, gap);
 
@@ -75,37 +76,40 @@ export default class HexagonGrid extends NodeImage {
     const size = cellSize;
     const sqrt3 = Math.sqrt(3);
 
-    image.scan((x, y, idx) => {
-      const q = (x * sqrt3 / 3 - y / 3) / size;
+    const words = getWords(image);
+    const innerRadius = size * sqrt3 / 2 - gap;
+
+    for (let y = 0; y < height; y++) {
       const r = (y * 2 / 3) / size;
+      const roundedR = Math.round(r);
+      const rDiff = Math.abs(roundedR - r);
 
-      let rx = Math.round(q);
-      let ry = Math.round(r);
-      let rz = Math.round(-q - r);
+      for (let x = 0; x < width; x++) {
+        // Convert pixel to axial hex coordinates
+        const q = (x * sqrt3 / 3 - y / 3) / size;
 
-      const qDiff = Math.abs(rx - q);
-      const rDiff = Math.abs(ry - r);
-      const zDiff = Math.abs(rz - (-q - r));
+        // Round to nearest hex
+        let rx = Math.round(q);
+        let ry = roundedR;
+        const rz = Math.round(-q - r);
 
-      if (qDiff > rDiff && qDiff > zDiff) {
-        rx = -ry - rz;
-      } else if (rDiff > zDiff) {
-        ry = -rx - rz;
+        const qDiff = Math.abs(rx - q);
+        const zDiff = Math.abs(rz - (-q - r));
+
+        if (qDiff > rDiff && qDiff > zDiff) {
+          rx = -ry - rz;
+        } else if (rDiff > zDiff) {
+          ry = -rx - rz;
+        }
+
+        // Distance from the center of the hex
+        const distX = x - size * (sqrt3 * rx + sqrt3 / 2 * ry);
+        const distY = y - size * (3 / 2 * ry);
+        const dist = Math.sqrt(distX * distX + distY * distY);
+
+        words[y * width + x] = greyWord(dist < innerRadius ? 255 : 0);
       }
-
-      const hexCenterX = size * (sqrt3 * rx + sqrt3 / 2 * ry);
-      const hexCenterY = size * (3 / 2 * ry);
-      const distX = x - hexCenterX;
-      const distY = y - hexCenterY;
-      const dist = Math.sqrt(distX * distX + distY * distY);
-      const innerRadius = size * sqrt3 / 2 - gap;
-      const val = dist < innerRadius ? 255 : 0;
-
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx + 1] = val;
-      image.bitmap.data[idx + 2] = val;
-      image.bitmap.data[idx + 3] = 255;
-    });
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

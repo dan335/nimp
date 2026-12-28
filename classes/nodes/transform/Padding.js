@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords } from '../../../lib/pixelOps.js';
 
 
 export default class Padding extends NodeImage {
@@ -53,18 +54,12 @@ export default class Padding extends NodeImage {
       const image = new Jimp({ width: nw, height: nh, color: 0x00000000 });
 
       // Copy source into padded image
-      const srcData = src.bitmap.data;
-      const outData = image.bitmap.data;
+      const srcWords = getWords(src);
+      const dstWords = getWords(image);
 
       for (let y = 0; y < sh; y++) {
-        for (let x = 0; x < sw; x++) {
-          const si = (y * sw + x) * 4;
-          const di = ((y + top) * nw + (x + left)) * 4;
-          outData[di] = srcData[si];
-          outData[di + 1] = srcData[si + 1];
-          outData[di + 2] = srcData[si + 2];
-          outData[di + 3] = srcData[si + 3];
-        }
+        const row = srcWords.subarray(y * sw, (y + 1) * sw);
+        dstWords.set(row, (y + top) * nw + left);
       }
 
       this.image = image;

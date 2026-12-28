@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord, fillRows } from '../../../lib/pixelOps.js';
 
 
 export default class TileGenerator extends NodeImage {
@@ -44,78 +45,25 @@ export default class TileGenerator extends NodeImage {
     if (this.inputs[2].number != null) tileSize = this.inputs[2].number;
     if (this.inputs[3].number != null) gap = this.inputs[3].number;
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     tileSize = Math.max(1, tileSize);
     gap = Math.max(0, gap);
 
     const image = new Jimp({ width, height });
-    const data = image.bitmap.data;
     const step = tileSize + gap;
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const idx = (y * width + x) * 4;
-        let isTile = false;
-
-        if (this.mode === 'brick') {
-          const row = Math.floor(y / step);
-          const offset = (row % 2) * Math.floor(step / 2);
-          const lx = (x + offset) % step;
-          const ly = y % step;
-          isTile = lx < tileSize && ly < tileSize;
-        } else if (this.mode === 'herringbone') {
-          // Herringbone: alternating horizontal and vertical tiles
-          const tw = tileSize * 2;
-          const th = tileSize;
-          const unitW = tw + gap;
-          const unitH = th + gap;
-          const cellY = Math.floor(y / unitH);
-          const ly = y % unitH;
-          // Offset alternating rows
-          const offsetX = (cellY % 2) * (tileSize + Math.floor(gap / 2));
-          const ax = ((x + offsetX) % unitW + unitW) % unitW;
-          isTile = ax < tw && ly < th;
-        } else if (this.mode === 'basketWeave') {
-          // Basket weave: alternating horizontal and vertical pairs
-          const unit = tileSize * 2 + gap;
-          const cx = ((x % unit) + unit) % unit;
-          const cy = ((y % unit) + unit) % unit;
-          const inTopLeft = cx < tileSize * 2 && cy < tileSize;
-          const inBottomRight = cx >= tileSize + gap && cy >= tileSize + gap;
-          if (inTopLeft) {
-            // Horizontal tile (skip gap in middle)
-            isTile = !(gap > 0 && cx >= tileSize && cx < tileSize + gap);
-          } else if (inBottomRight) {
-            // Vertical tile (skip gap in middle)
-            const lx = cx - tileSize - gap;
-            const ly = cy - tileSize - gap;
-            isTile = lx < tileSize && ly < tileSize * 2;
-            if (gap > 0 && ly >= tileSize && ly < tileSize + gap) isTile = false;
-          }
-        } else if (this.mode === 'hexagon') {
-          // Proper hexagon grid using pointy-top hex math
-          const size = tileSize / 2;
-          const hexH = size * 2;
-          const hexW = Math.sqrt(3) * size;
-          const stepY = hexH * 0.75 + gap;
-          const stepX = hexW + gap;
-          const row = Math.floor(y / stepY);
-          const offset = (row % 2) * (stepX / 2);
-          const cx = ((x - offset) % stepX + stepX) % stepX - stepX / 2;
-          const cy = (y % stepY) - stepY / 2;
-          // Hexagon test: max(|cx|/w, |cy|/h, (|cx|/w + |cy|/h)) <= 0.5
-          const qx = Math.abs(cx) / hexW;
-          const qy = Math.abs(cy) / hexH;
-          isTile = qx <= 0.5 && qy <= 0.5 && (qx + qy) <= 0.75 - gap / (hexW + hexH);
-        }
-
-        const val = isTile ? 255 : 0;
-        data[idx] = val;
-        data[idx+1] = val;
-        data[idx+2] = val;
-        data[idx+3] = 255;
-      }
+    if (this.mode === 'brick') {
+      this.drawTiles(image, step, step, tileSize, tileSize, Math.floor(step / 2));
+    } else if (this.mode === 'herringbone') {
+      // Rows of wide tiles, every other row is moved
+      this.drawTiles(image, tileSize * 2 + gap, step, tileSize * 2, tileSize, tileSize + Math.floor(gap / 2));
+    } else if (this.mode === 'basketWeave') {
+      this.drawBasketWeave(image, tileSize, gap);
+    } else if (this.mode === 'hexagon') {
+      this.drawHexagons(image, tileSize, gap);
+    } else {
+      getWords(image).fill(greyWord(0));
     }
 
     this.image = image;
@@ -147,5 +95,65 @@ export default class TileGenerator extends NodeImage {
     json.settings.gap = this.gap;
     json.settings.mode = this.mode;
     return json;
+  }
+
+
+  // Every other row starts at offset
+  drawTiles(image, stepX, stepY, tileWidth, tileHeight, offset) {
+    const isGapRow = y => y % stepY >= tileHeight;
+    const getRow = y => Math.floor(y / stepY) % 2;
+
+    fillRows(image, y => isGapRow(y) ? 'gap' : getRow(y), (y, words, start, w) => {
+      for (let x = 0; x < w; x++) {
+        const isTile = !isGapRow(y) && (x + getRow(y) * offset) % stepX < tileWidth;
+        words[start + x] = greyWord(isTile ? 255 : 0);
+      }
+    });
+  }
+
+
+  drawBasketWeave(image, tileSize, gap) {
+    // Alternating pairs of horizontal and vertical tiles in 2x2 blocks
+    const unit = tileSize * 2 + gap;
+
+    fillRows(image, y => y % unit, (y, words, start, w) => {
+      const cy = y % unit;
+      for (let x = 0; x < w; x++) {
+        const cx = x % unit;
+        let isTile = false;
+        if (cx < tileSize * 2 && cy < tileSize) {
+          // Horizontal pair: two tiles side by side
+          isTile = !(gap > 0 && cx >= tileSize && cx < tileSize + gap);
+        } else if (cx >= tileSize + gap && cy >= tileSize + gap) {
+          // Vertical pair: two tiles stacked
+          const lx = cx - tileSize - gap;
+          const ly = cy - tileSize - gap;
+          isTile = lx < tileSize && ly < tileSize * 2;
+          if (gap > 0 && ly >= tileSize && ly < tileSize + gap) isTile = false;
+        }
+        words[start + x] = greyWord(isTile ? 255 : 0);
+      }
+    });
+  }
+
+
+  drawHexagons(image, tileSize, gap) {
+    const size = tileSize / 2;
+    const hexH = size * 2;
+    const hexW = Math.sqrt(3) * size;
+    const stepY = hexH * 0.75 + gap;
+    const stepX = hexW + gap;
+    const limit = 0.75 - gap / (hexW + hexH);
+
+    fillRows(image, y => y, (y, words, start, w) => {
+      const offset = (Math.floor(y / stepY) % 2) * (stepX / 2);
+      const qy = Math.abs((y % stepY) - stepY / 2) / hexH;
+      for (let x = 0; x < w; x++) {
+        const cx = ((x - offset) % stepX + stepX) % stepX - stepX / 2;
+        const qx = Math.abs(cx) / hexW;
+        const isTile = qx <= 0.5 && qy <= 0.5 && (qx + qy) <= limit;
+        words[start + x] = greyWord(isTile ? 255 : 0);
+      }
+    });
   }
 }

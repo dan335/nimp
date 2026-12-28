@@ -3,6 +3,7 @@ import PosterizeProperties from './PosterizeProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { applyTables, createTable } from '../../../lib/pixelOps.js';
 
 
 export default class Posterize extends NodeImage {
@@ -33,7 +34,10 @@ export default class Posterize extends NodeImage {
       }
 
       let image = this.inputs[0].image.clone();
-      image.posterize(amount);
+      // the same as image.posterize(amount)
+      const levels = Math.min(256, Math.max(2, Math.round(amount)));
+      const step = 255 / (levels - 1);
+      applyTables(image, createTable(value => Math.round(Math.round(value / step) * step)));
       this.image = image;
       super.run(inputThatTriggered);
     } else {

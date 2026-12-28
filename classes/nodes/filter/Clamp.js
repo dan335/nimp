@@ -3,6 +3,7 @@ import ClampProperties from './ClampProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { applyTables, createTable } from '../../../lib/pixelOps.js';
 
 
 export default class Clamp extends NodeImage {
@@ -43,11 +44,7 @@ export default class Clamp extends NodeImage {
       max = Math.max(0, Math.min(255, Math.round(max)));
 
       const image = this.inputs[0].image.clone();
-      image.scan((x, y, idx) => {
-        image.bitmap.data[idx] = Math.max(min, Math.min(max, image.bitmap.data[idx]));
-        image.bitmap.data[idx + 1] = Math.max(min, Math.min(max, image.bitmap.data[idx + 1]));
-        image.bitmap.data[idx + 2] = Math.max(min, Math.min(max, image.bitmap.data[idx + 2]));
-      });
+      applyTables(image, createTable(value => Math.max(min, Math.min(max, value))));
 
       this.image = image;
       super.run(inputThatTriggered);

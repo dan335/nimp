@@ -52,16 +52,16 @@ export default class GradientMap extends NodeImage {
       const rgbB = colorB.toRgb();
 
       const image = this.inputs[0].image.clone();
-      image.scan((x, y, idx) => {
-        const r = image.bitmap.data[idx];
-        const g = image.bitmap.data[idx + 1];
-        const b = image.bitmap.data[idx + 2];
-        const luminance = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
-
-        image.bitmap.data[idx] = Math.round(rgbA.r + (rgbB.r - rgbA.r) * luminance);
-        image.bitmap.data[idx + 1] = Math.round(rgbA.g + (rgbB.g - rgbA.g) * luminance);
-        image.bitmap.data[idx + 2] = Math.round(rgbA.b + (rgbB.b - rgbA.b) * luminance);
-      });
+      const data = image.bitmap.data;
+      const rangeR = rgbB.r - rgbA.r;
+      const rangeG = rgbB.g - rgbA.g;
+      const rangeB = rgbB.b - rgbA.b;
+      for (let i = 0; i < data.length; i += 4) {
+        const luminance = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255;
+        data[i] = Math.round(rgbA.r + rangeR * luminance);
+        data[i + 1] = Math.round(rgbA.g + rangeG * luminance);
+        data[i + 2] = Math.round(rgbA.b + rangeB * luminance);
+      }
 
       this.image = image;
       super.run(inputThatTriggered);

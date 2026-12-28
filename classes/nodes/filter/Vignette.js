@@ -45,24 +45,21 @@ export default class Vignette extends NodeImage {
       const scale = amount / 100;
 
       for (let y = 0; y < h; y++) {
+        const dy = (y - cy) / cy;
         for (let x = 0; x < w; x++) {
           const dx = (x - cx) / cx;
-          const dy = (y - cy) / cy;
           const dist = Math.sqrt(dx * dx + dy * dy);
+          // doesn't change
+          if (dist < radius) continue;
 
-          let factor;
-          if (dist < radius) {
-            factor = 1;
-          } else {
-            const t = (dist - radius) / (1.414 - radius);
-            factor = 1 - t * scale;
-          }
-          factor = Math.max(0, Math.min(2, factor));
+          const t = (dist - radius) / (1.414 - radius);
+          const factor = Math.max(0, Math.min(2, 1 - t * scale));
+
 
           const idx = (y * w + x) * 4;
-          data[idx] = Math.max(0, Math.min(255, Math.round(data[idx] * factor)));
-          data[idx + 1] = Math.max(0, Math.min(255, Math.round(data[idx + 1] * factor)));
-          data[idx + 2] = Math.max(0, Math.min(255, Math.round(data[idx + 2] * factor)));
+          data[idx] = Math.min(255, Math.round(data[idx] * factor));
+          data[idx + 1] = Math.min(255, Math.round(data[idx + 1] * factor));
+          data[idx + 2] = Math.min(255, Math.round(data[idx + 2] * factor));
         }
       }
 

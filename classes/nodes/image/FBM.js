@@ -3,8 +3,9 @@ import FBMProperties from './FBMProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import { Jimp } from "jimp";
 import SimplexNoise from 'simplex-noise';
+import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 
@@ -92,8 +93,8 @@ export default class FBM extends NodeImage {
       gain = this.inputs[6].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     scale = Math.max(0.00001, scale);
     scale = Math.min(5, scale);
     octaves = Math.max(1, Math.round(octaves));
@@ -101,25 +102,26 @@ export default class FBM extends NodeImage {
     const image = new Jimp({ width, height });
     const simplex = new SimplexNoise(seed);
 
-    image.scan((x, y, idx) => {
-      let amplitude = 1;
-      let frequency = 1;
-      let total = 0;
-      let maxValue = 0;
+    const words = getWords(image);
 
-      for (let i = 0; i < octaves; i++) {
-        total += amplitude * simplex.noise2D(x * scale * frequency, y * scale * frequency);
-        maxValue += amplitude;
-        amplitude *= gain;
-        frequency *= lacunarity;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let amplitude = 1;
+        let frequency = 1;
+        let total = 0;
+        let maxValue = 0;
+
+        for (let i = 0; i < octaves; i++) {
+          total += amplitude * simplex.noise2D(x * scale * frequency, y * scale * frequency);
+          maxValue += amplitude;
+          amplitude *= gain;
+          frequency *= lacunarity;
+        }
+
+        const noise = Math.round((total / maxValue + 1) / 2 * 255);
+        words[y * width + x] = greyWord(noise);
       }
-
-      const noise = Math.round((total / maxValue + 1) / 2 * 255);
-      image.bitmap.data[idx] = noise;
-      image.bitmap.data[idx+1] = noise;
-      image.bitmap.data[idx+2] = noise;
-      image.bitmap.data[idx+3] = 255;
-    });
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

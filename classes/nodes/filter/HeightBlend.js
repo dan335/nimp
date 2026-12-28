@@ -49,18 +49,24 @@ export default class HeightBlend extends NodeImage {
       const dataHB = heightB.bitmap.data;
       const data = image.bitmap.data;
 
+      // weights for each height, which is red + green + blue
+      const weightsA = new Float64Array(766);
+      const weightsB = new Float64Array(766);
+      for (let i = 0; i < weightsA.length; i++) {
+        const height = i / 3 / 255;
+        weightsA[i] = Math.pow(height + (1 - blend), contrast);
+        weightsB[i] = Math.pow(height + blend, contrast);
+      }
+
+      // for pixels outside of a smaller image
+      const missing = Math.pow(NaN, contrast);
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
-          // Get height values as grayscale
-          const ha = (dataHA[idx] + dataHA[idx+1] + dataHA[idx+2]) / 3 / 255;
-          const hb = (dataHB[idx] + dataHB[idx+1] + dataHB[idx+2]) / 3 / 255;
-          // Weight by blend factor
-          let wa = ha + (1 - blend);
-          let wb = hb + blend;
-          // Apply contrast
-          wa = Math.pow(wa, contrast);
-          wb = Math.pow(wb, contrast);
+          let wa = weightsA[dataHA[idx] + dataHA[idx+1] + dataHA[idx+2]] ?? missing;
+          let wb = weightsB[dataHB[idx] + dataHB[idx+1] + dataHB[idx+2]] ?? missing;
+
           // Normalize
           const total = wa + wb || 1;
           wa /= total;

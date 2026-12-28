@@ -3,8 +3,9 @@ import CausticsProperties from './CausticsProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import { Jimp } from "jimp";
 import SimplexNoise from 'simplex-noise';
+import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class Caustics extends NodeImage {
@@ -75,8 +76,8 @@ export default class Caustics extends NodeImage {
       intensity = this.inputs[4].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     scale = Math.max(0.00001, scale);
 
     const image = new Jimp({ width, height });
@@ -111,17 +112,20 @@ export default class Caustics extends NodeImage {
 
     // Normalize
     let maxVal = 0;
-    for (let i = 0; i < accum.length; i++) maxVal = Math.max(maxVal, accum[i]);
+    for (let i = 0; i < accum.length; i++) {
+      if (accum[i] > maxVal) maxVal = accum[i];
+    }
     maxVal = maxVal || 1;
 
     // Write to image
-    image.scan((x, y, idx) => {
-      const val = Math.min(255, Math.round(accum[y * width + x] / maxVal * 255));
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx+1] = val;
-      image.bitmap.data[idx+2] = val;
-      image.bitmap.data[idx+3] = 255;
-    });
+    const words = getWords(image);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const val = Math.min(255, Math.round(accum[y * width + x] / maxVal * 255));
+        words[y * width + x] = greyWord(val);
+      }
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

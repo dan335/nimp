@@ -5,6 +5,7 @@ import StainedGlassProperties from './StainedGlassProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getNearestPoints } from '../../../lib/nearestPoints.js';
 
 
 export default class StainedGlass extends NodeImage {
@@ -46,71 +47,42 @@ export default class StainedGlass extends NodeImage {
 
 
   applyFilter(image, numPoints) {
-
-    // copy data
-    let data = [...image.bitmap.data];
-    let centerPoints = [];
-    let regions = {};
+    const { data, width, height } = image.bitmap;
 
     // create center points
+    const xs = [];
+    const ys = [];
     for (let i = 0; i < numPoints; i++) {
-      const x = Math.round(Math.random() * image.bitmap.width);
-      const y = Math.round(Math.random() * image.bitmap.height);
-      centerPoints.push({x:x, y:y});
-      regions[x+'_'+y] = [];
+      xs.push(Math.round(Math.random() * width));
+      ys.push(Math.round(Math.random() * height));
+    }
+
+    if (xs.length === 0) {
+      return image;
     }
 
     // split pixels into regions
-    for (let x = 0; x < image.bitmap.width; x++) {
-      for (let y = 0; y < image.bitmap.height; y++) {
-
-        let smallest = image.bitmap.width + image.bitmap.height;
-        let nearestPoint = null;
-
-        centerPoints.forEach(cp => {
-          const distance = this.distance(x, y, cp.x, cp.y);
-          if (distance < smallest) {
-            smallest = distance;
-            nearestPoint = cp;
-          }
-        })
-
-        if (nearestPoint) {
-          regions[nearestPoint.x+'_'+nearestPoint.y].push({x:x, y:y});
-        }
-
-      }
+    const regions = getNearestPoints(xs, ys, width, height);
+    const red = new Float64Array(xs.length);
+    const green = new Float64Array(xs.length);
+    const blue = new Float64Array(xs.length);
+    const counts = new Float64Array(xs.length);
+    for (let i = 0; i < regions.length; i++) {
+      const region = regions[i];
+      red[region] += data[i * 4];
+      green[region] += data[i * 4 + 1];
+      blue[region] += data[i * 4 + 2];
+      counts[region]++;
     }
 
-    // apply filter
-    centerPoints.forEach(cp => {
-      let red = 0;
-      let green = 0;
-      let blue = 0;
+    // give each region its average color
+    for (let i = 0; i < regions.length; i++) {
+      const region = regions[i];
+      data[i * 4] = red[region] / counts[region];
+      data[i * 4 + 1] = green[region] / counts[region];
+      data[i * 4 + 2] = blue[region] / counts[region];
+    }
 
-      regions[cp.x+'_'+cp.y].forEach(p => {
-        const index = image.getPixelIndex(p.x, p.y);
-        red += data[index];
-        green += data[index+1];
-        blue += data[index+2];
-      });
-
-      regions[cp.x+'_'+cp.y].forEach(p => {
-        const index = image.getPixelIndex(p.x, p.y);
-        data[index] = red / regions[cp.x+'_'+cp.y].length;
-        data[index+1] = green / regions[cp.x+'_'+cp.y].length;
-        data[index+2] = blue / regions[cp.x+'_'+cp.y].length;
-      })
-    })
-
-    image.bitmap.data = data;
     return image;
-  }
-
-
-  distance(x1, y1, x2, y2) {
-    const a = x1 - x2;
-    const b = y1 - y2;
-    return Math.sqrt(a*a + b*b);
   }
 }

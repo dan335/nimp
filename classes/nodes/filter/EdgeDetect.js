@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import EdgeDetectProperties from './EdgeDetectProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { convolve } from '../../../lib/pixelOps.js';
 
 
 export default class EdgeDetect extends NodeImage {
@@ -28,7 +29,7 @@ export default class EdgeDetect extends NodeImage {
         [-1, 4, -1],
         [0, -1, 0]
       ];
-      image.convolution(kernel);
+      convolve(image, kernel);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

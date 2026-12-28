@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { forEachSobelRow, getHeights, getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class Bevel extends NodeImage {
@@ -38,9 +39,8 @@ export default class Bevel extends NodeImage {
       const src = this.inputs[0].image;
       const w = src.bitmap.width;
       const h = src.bitmap.height;
-      const srcData = src.bitmap.data;
       const image = new Jimp({ width: w, height: h });
-      const data = image.bitmap.data;
+      const words = getWords(image);
 
       // Light direction from angle
       const rad = lightAngle * Math.PI / 180;
@@ -52,44 +52,18 @@ export default class Bevel extends NodeImage {
       const nly = ly / lMag;
       const nlz = lz / lMag;
 
-      for (let y = 0; y < h; y++) {
+      const dz = 1 / strength;
+
+      forEachSobelRow(getHeights(src), w, h, (y, slopesX, slopesY) => {
         for (let x = 0; x < w; x++) {
-          // Sample heights using Sobel
-          const getH = (px, py) => {
-            px = Math.max(0, Math.min(w-1, px));
-            py = Math.max(0, Math.min(h-1, py));
-            const i = (py * w + px) * 4;
-            return (srcData[i] + srcData[i+1] + srcData[i+2]) / 3 / 255;
-          };
-
-          const tl = getH(x-1, y-1);
-          const t  = getH(x,   y-1);
-          const tr = getH(x+1, y-1);
-          const r  = getH(x+1, y);
-          const br = getH(x+1, y+1);
-          const b  = getH(x,   y+1);
-          const bl = getH(x-1, y+1);
-          const l  = getH(x-1, y);
-
-          // Sobel
-          let dx = (tr + 2*r + br) - (tl + 2*l + bl);
-          let dy = (bl + 2*b + br) - (tl + 2*t + tr);
-          let dz = 1 / strength;
-
+          const dx = slopesX[x];
+          const dy = slopesY[x];
           const mag = Math.sqrt(dx*dx + dy*dy + dz*dz);
-          dx /= mag; dy /= mag; dz /= mag;
 
-          // Dot with light
-          const dot = dx*nlx + dy*nly + dz*nlz;
-          const val = Math.max(0, Math.min(255, Math.round(dot * 255)));
-
-          const idx = (y * w + x) * 4;
-          data[idx] = val;
-          data[idx+1] = val;
-          data[idx+2] = val;
-          data[idx+3] = 255;
+          const dot = dx / mag * nlx + dy / mag * nly + dz / mag * nlz;
+          words[y * w + x] = greyWord(Math.max(0, Math.min(255, Math.round(dot * 255))));
         }
-      }
+      });
 
       this.image = image;
       super.run(inputThatTriggered);

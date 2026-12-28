@@ -3,6 +3,7 @@ import ColorRangeSelectProperties from './ColorRangeSelectProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 const tinycolor = require("tinycolor2");
 
 
@@ -40,6 +41,7 @@ export default class ColorRangeSelect extends NodeImage {
 
       const image = this.inputs[0].image.clone();
       const data = image.bitmap.data;
+      const words = getWords(image);
 
       for (let i = 0; i < data.length; i += 4) {
         const dr = data[i] - target.r;
@@ -57,10 +59,7 @@ export default class ColorRangeSelect extends NodeImage {
         }
 
         // Output as greyscale mask
-        data[i] = mask;
-        data[i + 1] = mask;
-        data[i + 2] = mask;
-        data[i + 3] = 255;
+        words[i >> 2] = greyWord(mask);
       }
 
       this.image = image;

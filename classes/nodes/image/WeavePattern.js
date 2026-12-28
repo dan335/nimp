@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { fillRows, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class WeavePattern extends NodeImage {
@@ -66,32 +67,28 @@ export default class WeavePattern extends NodeImage {
       gap = this.inputs[3].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     threadSize = Math.max(1, threadSize);
     gap = Math.max(0, gap);
 
     const image = new Jimp({ width, height });
 
-    image.scan((x, y, idx) => {
-      const col = Math.floor(x / (threadSize + gap));
-      const row = Math.floor(y / (threadSize + gap));
-      const localX = x % (threadSize + gap);
-      const localY = y % (threadSize + gap);
-      const isGap = localX >= threadSize || localY >= threadSize;
+    const step = threadSize + gap;
+    const isGapRow = y => y % step >= threadSize;
 
-      let val;
-      if (isGap) {
-        val = 0;
-      } else {
-        const isWarp = (col + row) % 2 === 0;
-        val = isWarp ? 220 : 180;
+    // all rows of pixels in a row of threads look the same
+    fillRows(image, y => isGapRow(y) ? 'gap' : Math.floor(y / step) % 2, (y, words, start, w) => {
+      const row = Math.floor(y / step);
+      for (let x = 0; x < w; x++) {
+        let val = 0;
+        if (!isGapRow(y) && x % step < threadSize) {
+          // Checkerboard pattern: alternate warp and weft
+          const isWarp = (Math.floor(x / step) + row) % 2 === 0;
+          val = isWarp ? 220 : 180;
+        }
+        words[start + x] = greyWord(val);
       }
-
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx+1] = val;
-      image.bitmap.data[idx+2] = val;
-      image.bitmap.data[idx+3] = 255;
     });
 
     this.image = image;

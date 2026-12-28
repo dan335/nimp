@@ -103,8 +103,8 @@ export default class Line extends NodeImage {
       lineWidth = this.inputs[6].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
 
     lineWidth = Math.max(1, lineWidth);
 

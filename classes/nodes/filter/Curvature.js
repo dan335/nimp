@@ -38,31 +38,30 @@ export default class Curvature extends NodeImage {
       const image = src.clone();
       const data = image.bitmap.data;
 
+      // average of red, green and blue
+      const heights = new Float64Array(w * h);
+      for (let i = 0; i < heights.length; i++) {
+        heights[i] = (srcData[i * 4] + srcData[i * 4 + 1] + srcData[i * 4 + 2]) / 3;
+      }
+
       for (let y = 0; y < h; y++) {
+        const above = Math.max(0, y - 1) * w;
+        const row = y * w;
+        const below = Math.min(h - 1, y + 1) * w;
+
         for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const center = (srcData[idx] + srcData[idx + 1] + srcData[idx + 2]) / 3;
-
-          const tx = Math.max(0, Math.min(w - 1, x));
-          const ly = Math.max(0, Math.min(h - 1, y));
-
-          const topIdx = (Math.max(0, y - 1) * w + tx) * 4;
-          const botIdx = (Math.min(h - 1, y + 1) * w + tx) * 4;
-          const leftIdx = (ly * w + Math.max(0, x - 1)) * 4;
-          const rightIdx = (ly * w + Math.min(w - 1, x + 1)) * 4;
-
-          const top = (srcData[topIdx] + srcData[topIdx + 1] + srcData[topIdx + 2]) / 3;
-          const bottom = (srcData[botIdx] + srcData[botIdx + 1] + srcData[botIdx + 2]) / 3;
-          const left = (srcData[leftIdx] + srcData[leftIdx + 1] + srcData[leftIdx + 2]) / 3;
-          const right = (srcData[rightIdx] + srcData[rightIdx + 1] + srcData[rightIdx + 2]) / 3;
+          const center = heights[row + x];
+          const top = heights[above + x];
+          const bottom = heights[below + x];
+          const left = heights[row + (x > 0 ? x - 1 : x)];
+          const right = heights[row + (x < w - 1 ? x + 1 : x)];
 
           const curvature = (4 * center - top - bottom - left - right) * strength;
           const val = Math.max(0, Math.min(255, Math.round(128 + curvature)));
-
+          const idx = (row + x) * 4;
           data[idx] = val;
           data[idx + 1] = val;
           data[idx + 2] = val;
-          data[idx + 3] = srcData[idx + 3];
         }
       }
 

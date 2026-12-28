@@ -4,6 +4,7 @@ import TileRepeatProperties from './TileRepeatProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 export default class TileRepeat extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -57,10 +58,31 @@ export default class TileRepeat extends NodeImage {
       const h = src.bitmap.height;
       const image = new Jimp({ width: w * repeatX, height: h * repeatY });
 
-      for (let ty = 0; ty < repeatY; ty++) {
-        for (let tx = 0; tx < repeatX; tx++) {
-          image.blit({ src: src, x: tx * w, y: ty * h });
+      // The first tile
+      const words = getWords(image);
+      if (src.iccProfile) {
+        // converts the colors
+        image.blit({ src: src, x: 0, y: 0 });
+      } else {
+        const srcWords = getWords(src);
+        for (let y = 0; y < h; y++) {
+          words.set(srcWords.subarray(y * w, (y + 1) * w), y * w * repeatX);
         }
+        // make transparent pixels black
+        for (let i = 0; i < h * w * repeatX; i++) {
+          if (words[i] >>> 24 === 0) words[i] = 0;
+        }
+      }
+
+      const rowSize = w * repeatX;
+      for (let y = 0; y < h; y++) {
+        const start = y * rowSize;
+        for (let tx = 1; tx < repeatX; tx++) {
+          words.copyWithin(start + tx * w, start, start + w);
+        }
+      }
+      for (let ty = 1; ty < repeatY; ty++) {
+        words.copyWithin(ty * h * rowSize, 0, h * rowSize);
       }
 
       this.image = image;

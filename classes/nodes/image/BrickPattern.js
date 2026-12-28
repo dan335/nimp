@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { fillRows, greyWord } from '../../../lib/pixelOps.js';
 
 
 
@@ -75,26 +76,24 @@ export default class BrickPattern extends NodeImage {
       gap = this.inputs[4].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     brickWidth = Math.max(1, brickWidth);
     brickHeight = Math.max(1, brickHeight);
     gap = Math.max(0, gap);
 
     const image = new Jimp({ width, height });
 
-    image.scan((x, y, idx) => {
-      const row = Math.floor(y / (brickHeight + gap));
-      const offsetX = (row % 2) * (brickWidth / 2);
-      const localX = ((x + offsetX) % (brickWidth + gap));
-      const localY = (y % (brickHeight + gap));
-      const isMortar = localX >= brickWidth || localY >= brickHeight;
-      const val = isMortar ? 0 : 255;
+    const getRow = y => Math.floor(y / (brickHeight + gap));
+    const isMortarRow = y => y % (brickHeight + gap) >= brickHeight;
 
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx+1] = val;
-      image.bitmap.data[idx+2] = val;
-      image.bitmap.data[idx+3] = 255;
+    // all rows of pixels in a row of bricks look the same
+    fillRows(image, y => isMortarRow(y) ? 'mortar' : getRow(y) % 2, (y, words, start, w) => {
+      const offsetX = (getRow(y) % 2) * (brickWidth / 2);
+      for (let x = 0; x < w; x++) {
+        const isMortar = isMortarRow(y) || (x + offsetX) % (brickWidth + gap) >= brickWidth;
+        words[start + x] = greyWord(isMortar ? 0 : 255);
+      }
     });
 
     this.image = image;

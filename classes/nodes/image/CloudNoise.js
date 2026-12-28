@@ -3,8 +3,9 @@ import CloudNoiseProperties from './CloudNoiseProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import { Jimp } from "jimp";
 import SimplexNoise from 'simplex-noise';
+import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class CloudNoise extends NodeImage {
@@ -75,41 +76,40 @@ export default class CloudNoise extends NodeImage {
       warpStrength = this.inputs[4].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     scale = Math.max(0.00001, scale);
 
     const image = new Jimp({ width, height });
     const simplex = new SimplexNoise(seed);
     const simplex2 = new SimplexNoise(seed + 1);
 
-    image.scan((x, y, idx) => {
-      // First layer of noise for warping
-      const warpX = simplex2.noise2D(x * scale, y * scale) * warpStrength;
-      const warpY = simplex2.noise2D(x * scale + 100, y * scale + 100) * warpStrength;
+    const words = getWords(image);
+    const octaves = 6;
 
-      // FBM with warped coordinates
-      let total = 0;
-      let amplitude = 1;
-      let frequency = 1;
-      let maxVal = 0;
-      const octaves = 6;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const warpX = simplex2.noise2D(x * scale, y * scale) * warpStrength;
+        const warpY = simplex2.noise2D(x * scale + 100, y * scale + 100) * warpStrength;
 
-      for (let i = 0; i < octaves; i++) {
-        const wx = (x + warpX * 50) * scale * frequency;
-        const wy = (y + warpY * 50) * scale * frequency;
-        total += amplitude * simplex.noise2D(wx, wy);
-        maxVal += amplitude;
-        amplitude *= 0.5;
-        frequency *= 2;
+        let total = 0;
+        let amplitude = 1;
+        let frequency = 1;
+        let maxVal = 0;
+
+        for (let i = 0; i < octaves; i++) {
+          const wx = (x + warpX * 50) * scale * frequency;
+          const wy = (y + warpY * 50) * scale * frequency;
+          total += amplitude * simplex.noise2D(wx, wy);
+          maxVal += amplitude;
+          amplitude *= 0.5;
+          frequency *= 2;
+        }
+
+        const noise = Math.round((total / maxVal + 1) / 2 * 255);
+        words[y * width + x] = greyWord(noise);
       }
-
-      const noise = Math.round((total / maxVal + 1) / 2 * 255);
-      image.bitmap.data[idx] = noise;
-      image.bitmap.data[idx+1] = noise;
-      image.bitmap.data[idx+2] = noise;
-      image.bitmap.data[idx+3] = 255;
-    });
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

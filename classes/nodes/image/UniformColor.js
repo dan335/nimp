@@ -62,8 +62,8 @@ export default class UniformColor extends NodeImage {
       hexColor = this.inputs[2].color;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
 
     const tc = tinycolor(hexColor);
     this.color = '#000';

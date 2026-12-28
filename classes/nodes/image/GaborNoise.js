@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord, mulberry32 } from '../../../lib/pixelOps.js';
 
 
 export default class GaborNoise extends NodeImage {
@@ -42,16 +43,6 @@ export default class GaborNoise extends NodeImage {
   }
 
 
-  mulberry32(a) {
-    return function() {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
-
-
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
@@ -77,7 +68,7 @@ export default class GaborNoise extends NodeImage {
     const sinA = Math.sin(rad);
     const sigma = 1 / (frequency * 2);
 
-    const rand = this.mulberry32(seed);
+    const rand = mulberry32(seed);
 
     // Scatter Gabor kernels
     const numKernels = 100;
@@ -90,33 +81,36 @@ export default class GaborNoise extends NodeImage {
       });
     }
 
-    const image = new Jimp({ width, height, color: 0x808080ff });
-    const data = image.bitmap.data;
+    // add up the kernels, each only where it isn't too far away
+    const maxDist2 = sigma * sigma * 16;
+    const reach = sigma * 4 + 1;
+    const sums = new Float64Array(width * height);
+    for (const kernel of kernels) {
+      const x0 = Math.max(0, Math.floor(kernel.x - reach));
+      const x1 = Math.min(width - 1, Math.ceil(kernel.x + reach));
+      const y0 = Math.max(0, Math.floor(kernel.y - reach));
+      const y1 = Math.min(height - 1, Math.ceil(kernel.y + reach));
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        let sum = 0;
-
-        for (let k = 0; k < kernels.length; k++) {
-          const dx = x - kernels[k].x;
-          const dy = y - kernels[k].y;
+      for (let y = y0; y <= y1; y++) {
+        const dy = y - kernel.y;
+        for (let x = x0; x <= x1; x++) {
+          const dx = x - kernel.x;
           const dist2 = dx * dx + dy * dy;
+          if (dist2 > maxDist2) continue;
 
-          if (dist2 > sigma * sigma * 16) continue;
-
+          // Rotate coordinates
           const rotX = dx * cosA + dy * sinA;
           const envelope = Math.exp(-dist2 / (2 * sigma * sigma));
-          const wave = Math.cos(2 * Math.PI * frequency * rotX + kernels[k].phase);
-          sum += envelope * wave;
+          const wave = Math.cos(2 * Math.PI * frequency * rotX + kernel.phase);
+          sums[y * width + x] += envelope * wave;
         }
-
-        const v = Math.max(0, Math.min(255, Math.round(128 + sum * 20)));
-        const idx = (y * width + x) * 4;
-        data[idx] = v;
-        data[idx + 1] = v;
-        data[idx + 2] = v;
-        data[idx + 3] = 255;
       }
+    }
+
+    const image = new Jimp({ width, height });
+    const words = getWords(image);
+    for (let i = 0; i < sums.length; i++) {
+      words[i] = greyWord(Math.max(0, Math.min(255, Math.round(128 + sums[i] * 20))));
     }
 
     this.image = image;

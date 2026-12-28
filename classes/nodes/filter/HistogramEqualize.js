@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import HistogramEqualizeProperties from './HistogramEqualizeProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { applyTables } from '../../../lib/pixelOps.js';
 
 
 export default class HistogramEqualize extends NodeImage {
@@ -27,13 +28,12 @@ export default class HistogramEqualize extends NodeImage {
       const h = src.bitmap.height;
       const srcData = src.bitmap.data;
       const image = src.clone();
-      const data = image.bitmap.data;
       const totalPixels = w * h;
 
       // Build histogram per channel
-      const histR = new Array(256).fill(0);
-      const histG = new Array(256).fill(0);
-      const histB = new Array(256).fill(0);
+      const histR = new Uint32Array(256);
+      const histG = new Uint32Array(256);
+      const histB = new Uint32Array(256);
 
       for (let i = 0; i < srcData.length; i += 4) {
         histR[srcData[i]]++;
@@ -42,9 +42,9 @@ export default class HistogramEqualize extends NodeImage {
       }
 
       // Build CDF per channel
-      const cdfR = new Array(256);
-      const cdfG = new Array(256);
-      const cdfB = new Array(256);
+      const cdfR = new Uint32Array(256);
+      const cdfG = new Uint32Array(256);
+      const cdfB = new Uint32Array(256);
 
       cdfR[0] = histR[0];
       cdfG[0] = histG[0];
@@ -64,12 +64,7 @@ export default class HistogramEqualize extends NodeImage {
       }
 
       // Remap each pixel
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = cdfR[srcData[i]];
-        data[i + 1] = cdfG[srcData[i + 1]];
-        data[i + 2] = cdfB[srcData[i + 2]];
-        data[i + 3] = srcData[i + 3];
-      }
+      applyTables(image, cdfR, cdfG, cdfB);
 
       this.image = image;
       super.run(inputThatTriggered);

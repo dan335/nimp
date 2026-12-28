@@ -32,12 +32,14 @@ export default class ChannelShuffle extends NodeImage {
       const image = src.clone();
       const outData = image.bitmap.data;
 
-      for (let i = 0; i < srcData.length; i += 4) {
-        outData[i] = srcData[i + this.redSource];
-        outData[i + 1] = srcData[i + this.greenSource];
-        outData[i + 2] = srcData[i + this.blueSource];
-        outData[i + 3] = srcData[i + this.alphaSource];
-      }
+      // one channel at a time
+      const sources = [this.redSource, this.greenSource, this.blueSource, this.alphaSource];
+      sources.forEach((source, c) => {
+        if (source === c) return;
+        for (let i = 0; i < srcData.length; i += 4) {
+          outData[i + c] = srcData[i + source];
+        }
+      });
 
       this.image = image;
       super.run(inputThatTriggered);

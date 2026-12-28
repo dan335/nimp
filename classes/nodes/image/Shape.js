@@ -5,6 +5,7 @@ import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
 import InputColor from '../InputColor.js';
+import { getWords } from '../../../lib/pixelOps.js';
 const tinycolor = require("tinycolor2");
 
 
@@ -69,7 +70,7 @@ export default class Shape extends NodeImage {
     const rgb = tc.isValid() ? tc.toRgb() : { r: 255, g: 255, b: 255, a: 1 };
     const colorNum = parseInt(tc.isValid() ? tc.toHex8() : 'ffffffff', 16);
 
-    const image = new Jimp({ width, height, color: 0x00000000 });
+    const image = new Jimp({ width, height });
     const cx = width / 2;
     const cy = height / 2;
     const outerR = Math.min(cx, cy) - 1;
@@ -93,28 +94,35 @@ export default class Shape extends NodeImage {
     }
 
     // Point-in-polygon test using ray casting
-    image.scan((x, y, idx) => {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      let inside = false;
-      const n = vertices.length;
+    const words = getWords(image);
+    const word = rgb.r | (rgb.g << 8) | (rgb.b << 16) | Math.round(rgb.a * 255) << 24;
+    const n = vertices.length;
 
+    for (let y = 0; y < height; y++) {
+      const py = y + 0.5;
+
+      // where the row crosses the edges, from left to right
+      const crossings = [];
       for (let i = 0, j = n - 1; i < n; j = i++) {
         const xi = vertices[i].x, yi = vertices[i].y;
         const xj = vertices[j].x, yj = vertices[j].y;
-
-        if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) {
-          inside = !inside;
+        if ((yi > py) !== (yj > py)) {
+          crossings.push((xj - xi) * (py - yi) / (yj - yi) + xi);
         }
       }
+      crossings.sort((a, b) => a - b);
 
-      if (inside) {
-        image.bitmap.data[idx] = rgb.r;
-        image.bitmap.data[idx + 1] = rgb.g;
-        image.bitmap.data[idx + 2] = rgb.b;
-        image.bitmap.data[idx + 3] = Math.round(rgb.a * 255);
+      // a pixel is inside if there's an odd number of edges to the right of it
+      let passed = 0;
+      for (let x = 0; x < width && passed < crossings.length; x++) {
+        while (passed < crossings.length && x + 0.5 >= crossings[passed]) {
+          passed++;
+        }
+        if ((crossings.length - passed) % 2 === 1) {
+          words[y * width + x] = word;
+        }
       }
-    });
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

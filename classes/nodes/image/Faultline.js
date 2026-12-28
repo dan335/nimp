@@ -60,8 +60,8 @@ export default class Faultline extends NodeImage {
       iterations = this.inputs[2].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     iterations = Math.max(1, iterations);
 
     const image = new Jimp({ width, height, color: 0x808080ff });
@@ -72,65 +72,68 @@ export default class Faultline extends NodeImage {
 
 
   createImage(image, iterations) {
-    let heightData = new Array(image.bitmap.width * image.bitmap.height).fill(0);
+    const { data, width, height } = image.bitmap;
 
+    // how much each pixel is higher than the one to the left
+    const changes = new Int32Array(width * height);
     for (let i = 0; i < iterations; i++) {
-      heightData = this.shiftSide(heightData, image.bitmap.width, image.bitmap.height);
+      this.shiftSide(changes, width, height);
     }
 
-    // find min and max
+    // find range of data
+    const heightData = changes;
     let min = 999999;
     let max = -999999;
-    heightData.forEach(h => {
-      if (h > max) {
-        max = h;
+    for (let y = 0; y < height; y++) {
+      let h = 0;
+      for (let x = 0; x < width; x++) {
+        const i = x + y * width;
+        h += changes[i];
+        heightData[i] = h;
+        if (h > max) max = h;
+        if (h < min) min = h;
       }
-      if (h < min) {
-        min = h;
-      }
-    })
-
-    for (let i = 0; i < heightData.length; i++) {
-      heightData[i] = Math.floor(this.normalize(heightData[i], min, max) * 255);
     }
 
-    for (let i = 0; i < image.bitmap.height; i++) {
-      for (let k = 0; k < image.bitmap.width; k++) {
-        const index = k + i * image.bitmap.width;
-        const height = heightData[index];
-        image.bitmap.data[index * 4] = height;
-        image.bitmap.data[index * 4 + 1] = height;
-        image.bitmap.data[index * 4 + 2] = height;
-      }
+    for (let i = 0; i < heightData.length; i++) {
+      const value = Math.floor(this.normalize(heightData[i], min, max) * 255);
+      data[i * 4] = value;
+      data[i * 4 + 1] = value;
+      data[i * 4 + 2] = value;
     }
 
     return image;
   }
 
 
-  // generate random line by picking 2 random points
-  // go through all points and raise/lower them depending
-  // on which side of the line segment they lie on
-  shiftSide(heightData, width, height) {
+  // Raise one side of a random line and lower the other side.
+  // Every row crosses the line at most once, so only the start of the row and
+  // the pixels at the line change.
+  shiftSide(changes, width, height) {
     const x1 = this.getRandomInt(0, width - 1);
     const y1 = this.getRandomInt(0, height - 1);
     const x2 = this.getRandomInt(0, width - 1);
     const y2 = this.getRandomInt(0, height - 1);
 
+    const slope = y2 - y1;
+
     for (let y = 0; y < height; y++) {
-      const stride = y * width;
-      for (let x = 0; x < width; x++) {
-        const d = this.pointSide(x, y, x1, y1, x2, y2);
-        const i = x + stride;
-        if (d > 0) {
-          heightData[i]++;
-        } else if (d < 0) {
-          heightData[i]--;
-        }
+      const row = y * width;
+      const first = Math.sign(this.pointSide(0, y, x1, y1, x2, y2));
+      changes[row] += first;
+      if (slope === 0) continue;
+
+      // Which side a pixel is on is the sign of slope * (x - crossing)
+      const crossing = x1 + (y - y1) * (x2 - x1) / slope;
+      let side = first;
+      const from = Math.max(1, Math.floor(crossing) - 1);
+      const to = Math.min(width - 1, Math.floor(crossing) + 2);
+      for (let x = from; x <= to; x++) {
+        const next = Math.sign(this.pointSide(x, y, x1, y1, x2, y2));
+        changes[row + x] += next - side;
+        side = next;
       }
     }
-
-    return heightData;
   }
 
 

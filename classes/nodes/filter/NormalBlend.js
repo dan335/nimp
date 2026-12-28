@@ -39,17 +39,23 @@ export default class NormalBlend extends NodeImage {
       const dataB = imgB.bitmap.data;
       const data = image.bitmap.data;
 
+      // from 0 - 255 to -1 - 1
+      const directions = new Float64Array(256);
+      for (let i = 0; i < directions.length; i++) {
+        directions[i] = i / 255 * 2 - 1;
+      }
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const idx = (y * w + x) * 4;
           const bIdx = (y * Math.min(w, imgB.bitmap.width) + Math.min(x, imgB.bitmap.width - 1)) * 4;
-          // Decode normals from [0,255] to [-1,1]
-          const ax = dataA[idx] / 255 * 2 - 1;
-          const ay = dataA[idx+1] / 255 * 2 - 1;
-          const az = dataA[idx+2] / 255 * 2 - 1;
-          const bx = (dataB[bIdx] / 255 * 2 - 1) * strength;
-          const by = (dataB[bIdx+1] / 255 * 2 - 1) * strength;
-          const bz = dataB[bIdx+2] / 255 * 2 - 1;
+
+          const ax = directions[dataA[idx]];
+          const ay = directions[dataA[idx+1]];
+          const az = directions[dataA[idx+2]];
+          const bx = directions[dataB[bIdx]] * strength;
+          const by = directions[dataB[bIdx+1]] * strength;
+          const bz = directions[dataB[bIdx+2]];
           // Whiteout blend: add XY, multiply Z
           let rx = ax + bx;
           let ry = ay + by;

@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords } from '../../../lib/pixelOps.js';
 
 
 export default class Compare extends NodeImage {
@@ -38,32 +39,24 @@ export default class Compare extends NodeImage {
       const h = Math.max(srcA.bitmap.height, srcB.bitmap.height);
 
       const image = new Jimp({ width: w, height: h, color: 0x000000ff });
-      const outData = image.bitmap.data;
+      const words = getWords(image);
       const splitX = Math.round(w * split);
 
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const src = x < splitX ? srcA : srcB;
-          const sw = src.bitmap.width;
-          const sh = src.bitmap.height;
-
-          if (x < sw && y < sh) {
-            const si = (y * sw + x) * 4;
-            outData[idx] = src.bitmap.data[si];
-            outData[idx + 1] = src.bitmap.data[si + 1];
-            outData[idx + 2] = src.bitmap.data[si + 2];
-            outData[idx + 3] = src.bitmap.data[si + 3];
-          }
-
-          // Draw split line
-          if (Math.abs(x - splitX) < 1) {
-            outData[idx] = 255;
-            outData[idx + 1] = 255;
-            outData[idx + 2] = 255;
-            outData[idx + 3] = 255;
-          }
+      // copy a part of each row
+      const copyColumns = (src, x0, x1) => {
+        const srcWords = getWords(src);
+        const sw = src.bitmap.width;
+        const end = Math.min(sw, x1);
+        for (let y = 0; y < src.bitmap.height && x0 < end; y++) {
+          words.set(srcWords.subarray(y * sw + x0, y * sw + end), y * w + x0);
         }
+      };
+      copyColumns(srcA, 0, splitX);
+      copyColumns(srcB, splitX, w);
+
+      // Draw divider line
+      for (let y = 0; y < h && splitX < w; y++) {
+        words[y * w + splitX] = 0xffffffff;
       }
 
       this.image = image;

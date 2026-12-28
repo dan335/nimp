@@ -46,22 +46,30 @@ export default class SlopeBlur extends NodeImage {
       const image = src.clone();
       const data = image.bitmap.data;
 
+      // where to look for each value of the map, and each sample
+      const offsetsX = new Float64Array(256 * samples);
+      const offsetsY = new Float64Array(256 * samples);
+      for (let i = 0; i < 256; i++) {
+        const angle = (i / 255) * 2 * Math.PI;
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        for (let s = 0; s < samples; s++) {
+          const t = (s / samples) * strength;
+          offsetsX[i * samples + s] = t * dx;
+          offsetsY[i * samples + s] = t * dy;
+        }
+      }
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const mx = Math.min(x, mw - 1);
           const my = Math.min(y, mh - 1);
-          const mapIdx = (my * mw + mx) * 4;
-          const angle = (mapData[mapIdx] / 255) * 2 * Math.PI;
-          const dx = Math.cos(angle);
-          const dy = Math.sin(angle);
+          const first = mapData[(my * mw + mx) * 4] * samples;
 
           let r = 0, g = 0, b = 0, a = 0;
           for (let s = 0; s < samples; s++) {
-            const t = (s / samples) * strength;
-            const sx = Math.round(x + t * dx);
-            const sy = Math.round(y + t * dy);
-            const cx = Math.max(0, Math.min(w - 1, sx));
-            const cy = Math.max(0, Math.min(h - 1, sy));
+            const cx = Math.max(0, Math.min(w - 1, Math.round(x + offsetsX[first + s])));
+            const cy = Math.max(0, Math.min(h - 1, Math.round(y + offsetsY[first + s])));
             const idx = (cy * w + cx) * 4;
             r += srcData[idx];
             g += srcData[idx + 1];

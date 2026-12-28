@@ -44,16 +44,24 @@ export default class DirectionalBlur extends NodeImage {
       const dx = Math.cos(rad);
       const dy = Math.sin(rad);
 
+      // where each sample is, for every column and row
+      const columns = new Int32Array(w * samples);
+      const rows = new Int32Array(h * samples);
+      for (let s = 0; s < samples; s++) {
+        const t = s - samples / 2;
+        for (let x = 0; x < w; x++) {
+          columns[x * samples + s] = Math.max(0, Math.min(w - 1, Math.round(x + t * dx))) * 4;
+        }
+        for (let y = 0; y < h; y++) {
+          rows[y * samples + s] = Math.max(0, Math.min(h - 1, Math.round(y + t * dy))) * w * 4;
+        }
+      }
+
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           let r = 0, g = 0, b = 0, a = 0;
           for (let s = 0; s < samples; s++) {
-            const t = s - samples / 2;
-            const sx = Math.round(x + t * dx);
-            const sy = Math.round(y + t * dy);
-            const cx = Math.max(0, Math.min(w - 1, sx));
-            const cy = Math.max(0, Math.min(h - 1, sy));
-            const idx = (cy * w + cx) * 4;
+            const idx = rows[y * samples + s] + columns[x * samples + s];
             r += srcData[idx];
             g += srcData[idx + 1];
             b += srcData[idx + 2];

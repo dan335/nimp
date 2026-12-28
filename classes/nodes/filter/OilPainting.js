@@ -47,29 +47,40 @@ export default class OilPainting extends NodeImage {
       const avgG = new Float64Array(levels);
       const avgB = new Float64Array(levels);
 
+      // brightness level of each pixel
+      const intensities = new Uint8Array(w * h);
+      for (let i = 0; i < intensities.length; i++) {
+        const sum = srcData[i * 4] + srcData[i * 4 + 1] + srcData[i * 4 + 2];
+        intensities[i] = Math.round((sum / 3) * (levels - 1) / 255);
+      }
+
+      // add or remove one column of the area around a pixel
+      const addColumn = (x, y, amount) => {
+        const sx = Math.min(w - 1, Math.max(0, x));
+        for (let ky = -radius; ky <= radius; ky++) {
+          const sy = Math.min(h - 1, Math.max(0, y + ky));
+          const i = sy * w + sx;
+          const intensity = intensities[i];
+          intensityCount[intensity] += amount;
+          avgR[intensity] += srcData[i * 4] * amount;
+          avgG[intensity] += srcData[i * 4 + 1] * amount;
+          avgB[intensity] += srcData[i * 4 + 2] * amount;
+        }
+      };
+
       for (let y = 0; y < h; y++) {
+        intensityCount.fill(0);
+        avgR.fill(0);
+        avgG.fill(0);
+        avgB.fill(0);
+        for (let kx = -radius; kx <= radius; kx++) {
+          addColumn(kx, y, 1);
+        }
+
         for (let x = 0; x < w; x++) {
-          intensityCount.fill(0);
-          avgR.fill(0);
-          avgG.fill(0);
-          avgB.fill(0);
-
-          for (let ky = -radius; ky <= radius; ky++) {
-            for (let kx = -radius; kx <= radius; kx++) {
-              const sx = Math.min(w - 1, Math.max(0, x + kx));
-              const sy = Math.min(h - 1, Math.max(0, y + ky));
-              const si = (sy * w + sx) * 4;
-
-              const r = srcData[si];
-              const g = srcData[si + 1];
-              const b = srcData[si + 2];
-
-              const intensity = Math.round(((r + g + b) / 3) * (levels - 1) / 255);
-              intensityCount[intensity]++;
-              avgR[intensity] += r;
-              avgG[intensity] += g;
-              avgB[intensity] += b;
-            }
+          if (x > 0) {
+            addColumn(x - radius - 1, y, -1);
+            addColumn(x + radius, y, 1);
           }
 
           // Find the most common intensity

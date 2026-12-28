@@ -48,37 +48,47 @@ export default class DistanceField extends NodeImage {
       // Distance transform using chamfer distance (forward/backward pass)
       const dist = new Float32Array(w * h);
       const INF = w + h;
-      dist.fill(INF);
 
       // Forward pass
+      // from top left to bottom right
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const i = y * w + x;
-          if (binary[i]) {
-            dist[i] = 0;
-          } else {
-            if (x > 0) dist[i] = Math.min(dist[i], dist[i - 1] + 1);
-            if (y > 0) dist[i] = Math.min(dist[i], dist[(y - 1) * w + x] + 1);
-            if (x > 0 && y > 0) dist[i] = Math.min(dist[i], dist[(y - 1) * w + (x - 1)] + 1.414);
-            if (x < w - 1 && y > 0) dist[i] = Math.min(dist[i], dist[(y - 1) * w + (x + 1)] + 1.414);
+          let smallest = binary[i] ? 0 : INF;
+          if (!binary[i]) {
+            if (x > 0) smallest = Math.min(smallest, dist[i - 1] + 1);
+            if (y > 0) {
+              const above = i - w;
+              smallest = Math.min(smallest, dist[above] + 1);
+              if (x > 0) smallest = Math.min(smallest, dist[above - 1] + 1.414);
+              if (x < w - 1) smallest = Math.min(smallest, dist[above + 1] + 1.414);
+            }
           }
+          dist[i] = smallest;
         }
       }
 
-      // Backward pass
+      // and back
       for (let y = h - 1; y >= 0; y--) {
         for (let x = w - 1; x >= 0; x--) {
           const i = y * w + x;
-          if (x < w - 1) dist[i] = Math.min(dist[i], dist[i + 1] + 1);
-          if (y < h - 1) dist[i] = Math.min(dist[i], dist[(y + 1) * w + x] + 1);
-          if (x < w - 1 && y < h - 1) dist[i] = Math.min(dist[i], dist[(y + 1) * w + (x + 1)] + 1.414);
-          if (x > 0 && y < h - 1) dist[i] = Math.min(dist[i], dist[(y + 1) * w + (x - 1)] + 1.414);
+          if (binary[i]) continue;
+          let smallest = dist[i];
+          if (x < w - 1) smallest = Math.min(smallest, dist[i + 1] + 1);
+          if (y < h - 1) {
+            const below = i + w;
+            smallest = Math.min(smallest, dist[below] + 1);
+            if (x < w - 1) smallest = Math.min(smallest, dist[below + 1] + 1.414);
+            if (x > 0) smallest = Math.min(smallest, dist[below - 1] + 1.414);
+          }
+          dist[i] = smallest;
         }
       }
 
-      // Normalize and write output
       let maxDist = 0;
-      for (let i = 0; i < dist.length; i++) maxDist = Math.max(maxDist, dist[i]);
+      for (let i = 0; i < dist.length; i++) {
+        if (dist[i] > maxDist) maxDist = dist[i];
+      }
       maxDist = maxDist || 1;
 
       const image = src.clone();

@@ -3,6 +3,7 @@ import SharpenProperties from './SharpenProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { convolve } from '../../../lib/pixelOps.js';
 
 
 export default class Sharpen extends NodeImage {
@@ -39,7 +40,7 @@ export default class Sharpen extends NodeImage {
         [-s, 1 + 4*s, -s],
         [0, -s, 0]
       ];
-      image.convolution(kernel);
+      convolve(image, kernel);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

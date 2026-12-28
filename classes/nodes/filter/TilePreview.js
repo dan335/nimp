@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords } from '../../../lib/pixelOps.js';
 
 
 export default class TilePreview extends NodeImage {
@@ -37,23 +38,19 @@ export default class TilePreview extends NodeImage {
       const nw = sw * tiles;
       const nh = sh * tiles;
 
-      const image = new Jimp({ width: nw, height: nh, color: 0x000000ff });
-      const srcData = src.bitmap.data;
-      const outData = image.bitmap.data;
+      const image = new Jimp({ width: nw, height: nh });
+      const srcWords = getWords(src);
+      const words = getWords(image);
 
-      for (let ty = 0; ty < tiles; ty++) {
+      // copy each row next to itself, then copy the row of tiles
+      for (let y = 0; y < sh; y++) {
+        const row = srcWords.subarray(y * sw, (y + 1) * sw);
         for (let tx = 0; tx < tiles; tx++) {
-          for (let y = 0; y < sh; y++) {
-            for (let x = 0; x < sw; x++) {
-              const si = (y * sw + x) * 4;
-              const di = ((ty * sh + y) * nw + (tx * sw + x)) * 4;
-              outData[di] = srcData[si];
-              outData[di + 1] = srcData[si + 1];
-              outData[di + 2] = srcData[si + 2];
-              outData[di + 3] = srcData[si + 3];
-            }
-          }
+          words.set(row, y * nw + tx * sw);
         }
+      }
+      for (let ty = 1; ty < tiles; ty++) {
+        words.copyWithin(ty * sh * nw, 0, sh * nw);
       }
 
       this.image = image;

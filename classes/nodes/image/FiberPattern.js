@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class FiberPattern extends NodeImage {
@@ -83,8 +84,8 @@ export default class FiberPattern extends NodeImage {
       length = this.inputs[4].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     count = Math.max(0, Math.floor(count));
     length = Math.max(1, length);
 
@@ -106,23 +107,29 @@ export default class FiberPattern extends NodeImage {
       });
     }
 
-    image.scan((x, y, idx) => {
-      let maxBrightness = 0;
-      for (const fiber of fibers) {
-        if (x < fiber.startX || x > fiber.endX) continue;
+    const values = new Float64Array(width * height);
+    for (const fiber of fibers) {
+      // draw the pixels that are close to the fiber in each column
+      for (let x = Math.ceil(fiber.startX); x < width && x <= fiber.endX; x++) {
         const fiberY = fiber.y + Math.sin(x * fiber.frequency + fiber.phase) * fiber.amplitude;
-        const dist = Math.abs(y - fiberY);
-        if (dist < 2) {
-          const brightness = fiber.brightness * (1 - dist / 2);
-          maxBrightness = Math.max(maxBrightness, brightness);
+        const y0 = Math.max(0, Math.floor(fiberY - 2));
+        for (let y = y0; y < height && y <= fiberY + 2; y++) {
+          const dist = Math.abs(y - fiberY);
+          if (dist < 2) {
+            const brightness = fiber.brightness * (1 - dist / 2);
+            const i = y * width + x;
+            if (brightness > values[i]) values[i] = brightness;
+          }
         }
       }
-      const val = Math.round(maxBrightness);
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx+1] = val;
-      image.bitmap.data[idx+2] = val;
-      image.bitmap.data[idx+3] = 255;
-    });
+    }
+
+    const words = getWords(image);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        words[y * width + x] = greyWord(Math.round(values[y * width + x]));
+      }
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

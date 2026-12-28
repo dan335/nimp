@@ -3,8 +3,9 @@ import SimplexProperties from './SimplexProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
-import { Jimp } from "jimp";
 import SimplexNoise from 'simplex-noise';
+import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 
@@ -68,8 +69,8 @@ export default class Simplex extends NodeImage {
       scale = this.inputs[3].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     scale = Math.max(0.00001, scale);
     scale = Math.min(5, scale);
 
@@ -80,15 +81,18 @@ export default class Simplex extends NodeImage {
 
 
   writeSimplexToImage(image, seed, scale) {
+    const { width, height } = image.bitmap;
     const simplex = new SimplexNoise(seed);
+    const words = getWords(image);
 
-    image.scan((x, y, idx) => {
-      const noise = Math.round((simplex.noise2D(x*scale, y*scale) + 1) / 2 * 255);
-      image.bitmap.data[idx] = noise;
-      image.bitmap.data[idx+1] = noise;
-      image.bitmap.data[idx+2] = noise;
-      image.bitmap.data[idx+3] = 255;
-    })
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const noise = Math.round((simplex.noise2D(x*scale, y*scale) + 1) / 2 * 255);
+        words[y * width + x] = greyWord(noise);
+      }
+    }
+
 
     return image;
   }

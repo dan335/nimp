@@ -3,6 +3,7 @@ import GlowProperties from './GlowProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { blur } from '../../../lib/blur.js';
 
 
 export default class Glow extends NodeImage {
@@ -57,7 +58,7 @@ export default class Glow extends NodeImage {
       }
 
       // Blur bright areas
-      bright.blur(radius);
+      blur(bright, radius);
       const blurData = bright.bitmap.data;
 
       // Additive blend

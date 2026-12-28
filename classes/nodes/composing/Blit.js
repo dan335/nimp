@@ -4,6 +4,44 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 
+// The same as Jimp's blit, but faster
+function blit(image, source, { x, y, srcX, srcY, srcW, srcH }) {
+  const { data, width, height } = image.bitmap;
+  const { data: srcData, width: sourceWidth, height: sourceHeight } = source.bitmap;
+  [x, y, srcX, srcY, srcW, srcH] = [x, y, srcX, srcY, srcW, srcH].map(Math.round);
+
+  // the part of source that ends up in the image
+  const x0 = Math.max(0, srcX, srcX - x);
+  const y0 = Math.max(0, srcY, srcY - y);
+  const x1 = Math.min(sourceWidth, srcX + srcW, srcX - x + width);
+  const y1 = Math.min(sourceHeight, srcY + srcH, srcY - y + height);
+
+  for (let sy = y0; sy < y1; sy++) {
+    for (let sx = x0; sx < x1; sx++) {
+      const p = (sy * sourceWidth + sx) * 4;
+      const i = ((sy - srcY + y) * width + sx - srcX + x) * 4;
+      const alpha = srcData[p + 3];
+
+      if (alpha === 255) {
+        data[i] = srcData[p];
+        data[i + 1] = srcData[p + 1];
+        data[i + 2] = srcData[p + 2];
+        data[i + 3] = 255;
+      } else if (alpha > 0) {
+        const srcA = alpha / 255;
+        const dstA = data[i + 3] / 255;
+        const outA = srcA + dstA - srcA * dstA;
+        for (let c = 0; c < 3; c++) {
+          const value = (srcData[p + c] * srcA + data[i + c] * dstA * (1 - srcA)) / outA;
+          data[i + c] = Math.round(Math.min(255, value));
+        }
+        data[i + 3] = Math.round(Math.min(255, outA * 255));
+      }
+    }
+  }
+}
+
+
 export default class Blit extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Blit', BlitProperties, settings);
@@ -68,7 +106,13 @@ export default class Blit extends NodeImage {
       }
 
       let image = this.inputs[0].image.clone();
-      image.blit({ src: this.inputs[1].image, x: blitX, y: blitY, srcX: srcX, srcY: srcY, srcW: srcWidth, srcH: srcHeight });
+      const options = { x: blitX, y: blitY, srcX: srcX, srcY: srcY, srcW: srcWidth, srcH: srcHeight };
+      if (image.iccProfile === this.inputs[1].image.iccProfile) {
+        blit(image, this.inputs[1].image, options);
+      } else {
+        // converts the colors
+        image.blit({ src: this.inputs[1].image, ...options });
+      }
       this.image = image;
       super.run(inputThatTriggered);
 

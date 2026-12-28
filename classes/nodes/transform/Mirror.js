@@ -3,6 +3,7 @@ import MirrorProperties from './MirrorProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 export default class Mirror extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -46,41 +47,29 @@ export default class Mirror extends NodeImage {
       const image = this.inputs[0].image.clone();
       const w = image.bitmap.width;
       const h = image.bitmap.height;
-      const data = [...image.bitmap.data];
+      const words = getWords(image);
+      const srcWords = getWords(this.inputs[0].image);
 
       if (axis === 'horizontal') {
         const axisX = Math.floor(w * axisPosition);
         for (let y = 0; y < h; y++) {
-          for (let x = axisX; x < w; x++) {
+          for (let x = Math.max(0, axisX); x < Math.min(w, 2 * axisX); x++) {
             const mirrorX = 2 * axisX - x - 1;
-            if (mirrorX >= 0 && mirrorX < w) {
-              const srcIdx = (y * w + mirrorX) * 4;
-              const dstIdx = (y * w + x) * 4;
-              data[dstIdx] = image.bitmap.data[srcIdx];
-              data[dstIdx+1] = image.bitmap.data[srcIdx+1];
-              data[dstIdx+2] = image.bitmap.data[srcIdx+2];
-              data[dstIdx+3] = image.bitmap.data[srcIdx+3];
+            if (mirrorX < w) {
+              words[y * w + x] = srcWords[y * w + mirrorX];
             }
           }
         }
       } else {
         const axisY = Math.floor(h * axisPosition);
-        for (let y = axisY; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const mirrorY = 2 * axisY - y - 1;
-            if (mirrorY >= 0 && mirrorY < h) {
-              const srcIdx = (mirrorY * w + x) * 4;
-              const dstIdx = (y * w + x) * 4;
-              data[dstIdx] = image.bitmap.data[srcIdx];
-              data[dstIdx+1] = image.bitmap.data[srcIdx+1];
-              data[dstIdx+2] = image.bitmap.data[srcIdx+2];
-              data[dstIdx+3] = image.bitmap.data[srcIdx+3];
-            }
+        for (let y = Math.max(0, axisY); y < Math.min(h, 2 * axisY); y++) {
+          const mirrorY = 2 * axisY - y - 1;
+          if (mirrorY < h) {
+            words.set(srcWords.subarray(mirrorY * w, (mirrorY + 1) * w), y * w);
           }
         }
       }
 
-      image.bitmap.data = Buffer.from(data);
       this.image = image;
       super.run(inputThatTriggered);
 

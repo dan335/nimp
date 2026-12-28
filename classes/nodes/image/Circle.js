@@ -70,8 +70,8 @@ export default class Circle extends NodeImage {
       hexColor = this.inputs[3].color;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     padding = Math.max(0, padding);
 
     const tc = tinycolor(hexColor);
@@ -93,13 +93,17 @@ export default class Circle extends NodeImage {
     let centerY = image.bitmap.height / 2;
     let radius = Math.min(image.bitmap.width, image.bitmap.height) / 2 - padding;
 
-    image.scan((x, y, idx) => {
-      let a = x + 0.5 - centerX;
-      let b = y + 0.5 - centerY;
-      let distance = Math.sqrt(a*a+b*b);
+    const { data, width, height } = image.bitmap;
 
-      image.bitmap.data[idx+3] = Math.min(1, Math.max(0, 1 - (distance - (radius - 0.5)))) * 255;
-    })
+    for (let y = 0; y < height; y++) {
+      const b = y + 0.5 - centerY;
+      for (let x = 0; x < width; x++) {
+        const a = x + 0.5 - centerX;
+        const distance = Math.sqrt(a*a+b*b);
+        data[((y * width + x) * 4) + 3] = Math.min(1, Math.max(0, 1 - (distance - (radius - 0.5)))) * 255;
+      }
+    }
+
 
     return image;
   }

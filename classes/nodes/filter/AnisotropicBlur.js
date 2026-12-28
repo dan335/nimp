@@ -5,6 +5,24 @@ import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 
 
+// Math.exp(-difference ** 2 / KAPPA ** 2), but faster.
+// The table has the values for whole steps, and the rest of the step is small
+// enough to use the first terms of the series of exp.
+const KAPPA = 30;
+const STEPS = 256;
+const conductances = new Float64Array(Math.ceil(256 * 256 / (KAPPA * KAPPA)) * STEPS + 1);
+for (let i = 0; i < conductances.length; i++) {
+  conductances[i] = Math.exp(-i / STEPS);
+}
+
+function getConductance(difference) {
+  const power = difference * difference * (1 / (KAPPA * KAPPA));
+  const step = (power * STEPS) | 0;
+  const rest = power - step * (1 / STEPS);
+  return conductances[step] * (1 + rest * (-1 + rest * (1 / 2 + rest * (-1 / 6 + rest * (1 / 24 - rest * (1 / 120))))));
+}
+
+
 export default class AnisotropicBlur extends NodeImage {
   constructor(className, graph, x, y, settings) {
     super(className, graph, x, y, 'Anisotropic Blur', AnisotropicBlurProperties, settings);
@@ -50,38 +68,34 @@ export default class AnisotropicBlur extends NodeImage {
       }
 
       // Perona-Malik anisotropic diffusion
-      const kappa = 30;
       const next = new Float32Array(w * h * 3);
 
       for (let iter = 0; iter < iterations; iter++) {
+        // The first time is from one array to the other, after that pixels are
+        // changed in place
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
             const idx = (y * w + x) * 3;
-
+            const above = y > 0 ? idx - w * 3 : idx;
+            const below = y < h - 1 ? idx + w * 3 : idx;
+            const left = x > 0 ? idx - 3 : idx;
+            const right = x < w - 1 ? idx + 3 : idx;
             for (let c = 0; c < 3; c++) {
               const center = current[idx + c];
-
-              // 4-connected neighbors
-              const north = y > 0 ? current[((y - 1) * w + x) * 3 + c] - center : 0;
-              const south = y < h - 1 ? current[((y + 1) * w + x) * 3 + c] - center : 0;
-              const east = x < w - 1 ? current[(y * w + x + 1) * 3 + c] - center : 0;
-              const west = x > 0 ? current[(y * w + x - 1) * 3 + c] - center : 0;
-
-              // Edge-stopping function
-              const cN = Math.exp(-(north * north) / (kappa * kappa));
-              const cS = Math.exp(-(south * south) / (kappa * kappa));
-              const cE = Math.exp(-(east * east) / (kappa * kappa));
-              const cW = Math.exp(-(west * west) / (kappa * kappa));
-
-              next[idx + c] = center + strength * (cN * north + cS * south + cE * east + cW * west);
+              const north = current[above + c] - center;
+              const south = current[below + c] - center;
+              const east = current[right + c] - center;
+              const west = current[left + c] - center;
+              next[idx + c] = center + strength * (
+                getConductance(north) * north
+                + getConductance(south) * south
+                + getConductance(east) * east
+                + getConductance(west) * west
+              );
             }
           }
         }
-
-        // Swap buffers
-        const tmp = current;
         current = next;
-        next.set(current);
       }
 
       const image = src.clone();

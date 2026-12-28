@@ -44,14 +44,19 @@ export default class MakeTileable extends NodeImage {
       const w = image.bitmap.width;
       const h = image.bitmap.height;
       const data = image.bitmap.data;
-      const srcData = [...this.inputs[0].image.bitmap.data];
+      const srcData = this.inputs[0].image.bitmap.data;
       const bw = Math.round(Math.min(0.5, Math.max(0.01, blendWidth)) * w);
       const bh = Math.round(Math.min(0.5, Math.max(0.01, blendWidth)) * h);
 
       // Horizontal blending
+      const getWeights = size => Float64Array.from({ length: size }, (_, i) => {
+        return (Math.cos(Math.PI * i / size) + 1) / 2;
+      });
+
+      const weightsX = getWeights(bw);
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < bw; x++) {
-          const t = (Math.cos(Math.PI * x / bw) + 1) / 2;
+          const t = weightsX[x];
           const leftIdx = (y * w + x) * 4;
           const rightIdx = (y * w + (w - bw + x)) * 4;
           for (let c = 0; c < 4; c++) {
@@ -62,10 +67,11 @@ export default class MakeTileable extends NodeImage {
       }
 
       // Vertical blending (use data from horizontal pass)
-      const hData = [...data];
-      for (let x = 0; x < w; x++) {
-        for (let y = 0; y < bh; y++) {
-          const t = (Math.cos(Math.PI * y / bh) + 1) / 2;
+      const hData = Uint8Array.from(data);
+      const weightsY = getWeights(bh);
+      for (let y = 0; y < bh; y++) {
+        const t = weightsY[y];
+        for (let x = 0; x < w; x++) {
           const topIdx = (y * w + x) * 4;
           const bottomIdx = ((h - bh + y) * w + x) * 4;
           for (let c = 0; c < 4; c++) {

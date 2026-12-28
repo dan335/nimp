@@ -38,18 +38,15 @@ export default class Vibrance extends NodeImage {
         const r = data[i] / 255;
         const g = data[i + 1] / 255;
         const b = data[i + 2] / 255;
-
-        const maxC = Math.max(r, g, b);
-        const minC = Math.min(r, g, b);
-        const sat = maxC - minC;
-
-        // Less saturated colors get boosted more
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
         const boost = scale * (1 - sat);
-
         const avg = (r + g + b) / 3;
-        data[i] = Math.max(0, Math.min(255, Math.round((r + (r - avg) * boost) * 255)));
-        data[i + 1] = Math.max(0, Math.min(255, Math.round((g + (g - avg) * boost) * 255)));
-        data[i + 2] = Math.max(0, Math.min(255, Math.round((b + (b - avg) * boost) * 255)));
+        const red = (r + (r - avg) * boost) * 255;
+        const green = (g + (g - avg) * boost) * 255;
+        const blue = (b + (b - avg) * boost) * 255;
+        data[i] = red <= 0 ? 0 : red >= 255 ? 255 : Math.round(red);
+        data[i + 1] = green <= 0 ? 0 : green >= 255 ? 255 : Math.round(green);
+        data[i + 2] = blue <= 0 ? 0 : blue >= 255 ? 255 : Math.round(blue);
       }
 
       this.image = image;

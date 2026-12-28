@@ -3,6 +3,7 @@ import HalftoneProperties from './HalftoneProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 
 export default class Halftone extends NodeImage {
@@ -43,7 +44,8 @@ export default class Halftone extends NodeImage {
       const h = src.bitmap.height;
       const srcData = src.bitmap.data;
       const image = src.clone();
-      const outData = image.bitmap.data;
+      const words = getWords(image);
+      const maxRadius = dotSize * 0.7;
 
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -69,20 +71,9 @@ export default class Halftone extends NodeImage {
           const dist = Math.sqrt(dx * dx + dy * dy);
 
           // Dot radius based on brightness (darker = larger dot)
-          const maxRadius = dotSize * 0.7;
           const dotRadius = maxRadius * (1 - brightness);
 
-          const idx = (y * w + x) * 4;
-          if (dist < dotRadius) {
-            outData[idx] = 0;
-            outData[idx + 1] = 0;
-            outData[idx + 2] = 0;
-          } else {
-            outData[idx] = 255;
-            outData[idx + 1] = 255;
-            outData[idx + 2] = 255;
-          }
-          outData[idx + 3] = 255;
+          words[y * w + x] = dist < dotRadius ? 0xff000000 : 0xffffffff;
         }
       }
 

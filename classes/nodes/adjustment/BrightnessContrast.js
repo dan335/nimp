@@ -3,6 +3,7 @@ import BrightnessContrastProperties from './BrightnessContrastProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { applyTables, createTable } from '../../../lib/pixelOps.js';
 
 export default class BrightnessContrast extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -55,8 +56,16 @@ export default class BrightnessContrast extends NodeImage {
       contrast = Math.min(1, contrast);
 
       const image = this.inputs[0].image.clone();
-      image.brightness(brightness);
-      image.contrast(contrast);
+      // the same as image.brightness(brightness).contrast(contrast)
+      const factor = (contrast + 1) / (1 - contrast);
+      applyTables(image, createTable(value => {
+        const bright = Math.floor(Math.min(255, Math.max(0, value * brightness)));
+        const offset = factor * (bright - 127.5);
+        const result = offset < 0
+          ? 255 - Math.round(127.5 - offset)
+          : Math.round(127.5 + offset);
+        return Math.min(255, Math.max(0, result));
+      }));
       this.image = image;
       super.run(inputThatTriggered);
 

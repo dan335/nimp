@@ -7,6 +7,7 @@ import { Jimp } from "jimp";
 const tinycolor = require("tinycolor2");
 import InputNumber from '../InputNumber.js';
 import InputColorState from '../InputColorState.js';
+import { fillRows } from '../../../lib/pixelOps.js';
 
 
 export default class Gradient extends NodeImage {
@@ -71,8 +72,8 @@ export default class Gradient extends NodeImage {
       colorB = this.inputs[3].color.clone();
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
 
     if (!colorA.isValid()) {
       colorA = tinycolor('#000');
@@ -90,15 +91,15 @@ export default class Gradient extends NodeImage {
 
 
   createGradient(image, colorA, colorB) {
-    image.scan((x, y, idx) => {
-      const color = tinycolor.mix(colorA, colorB, y / image.bitmap.height * 100);
-      const rgb = color.toRgb();
+    const { height } = image.bitmap;
 
-      image.bitmap.data[idx] = rgb.r;
-      image.bitmap.data[idx+1] = rgb.g;
-      image.bitmap.data[idx+2] = rgb.b;
-      image.bitmap.data[idx+3] = rgb.a * 255;
-    })
+    fillRows(image, y => y, (y, words, start, w) => {
+      const color = tinycolor.mix(colorA, colorB, y / height * 100);
+      const rgb = color.toRgb();
+      const word = rgb.r | (rgb.g << 8) | (rgb.b << 16) | (rgb.a * 255) << 24;
+      words.fill(word, start, start + w);
+    });
+
 
     return image;
   }

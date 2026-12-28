@@ -4,6 +4,7 @@ import BlendProperties from './BlendProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import composite, { createBlendTable } from '../../../lib/composite.js';
 
 export default class Blend extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -94,35 +95,24 @@ export default class Blend extends NodeImage {
         const w = bg.bitmap.width;
         const h = bg.bitmap.height;
         const image = bg.clone();
-        const bgData = bg.bitmap.data;
         const fgData = fg.bitmap.data;
         const outData = image.bitmap.data;
         const fgW = fg.bitmap.width;
         const fgH = fg.bitmap.height;
 
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const fx = x - blendX;
-            const fy = y - blendY;
-            if (fx < 0 || fx >= fgW || fy < 0 || fy >= fgH) continue;
+        blendX = Math.round(blendX);
+        blendY = Math.round(blendY);
+        const table = createBlendTable((a, b) => {
+          return Math.round(b + (this.blendChannel(a, b) - b) * opacitySource);
+        });
 
+        for (let y = Math.max(0, blendY); y < Math.min(h, blendY + fgH); y++) {
+          for (let x = Math.max(0, blendX); x < Math.min(w, blendX + fgW); x++) {
             const idx = (y * w + x) * 4;
-            const fgIdx = (fy * fgW + fx) * 4;
-
-            const b_r = bgData[idx];
-            const b_g = bgData[idx + 1];
-            const b_b = bgData[idx + 2];
-            const a_r = fgData[fgIdx];
-            const a_g = fgData[fgIdx + 1];
-            const a_b = fgData[fgIdx + 2];
-
-            let r = this.blendChannel(a_r, b_r);
-            let g = this.blendChannel(a_g, b_g);
-            let b = this.blendChannel(a_b, b_b);
-
-            outData[idx] = Math.round(b_r + (r - b_r) * opacitySource);
-            outData[idx + 1] = Math.round(b_g + (g - b_g) * opacitySource);
-            outData[idx + 2] = Math.round(b_b + (b - b_b) * opacitySource);
+            const fgIdx = ((y - blendY) * fgW + x - blendX) * 4;
+            outData[idx] = table[fgData[fgIdx] << 8 | outData[idx]];
+            outData[idx + 1] = table[fgData[fgIdx + 1] << 8 | outData[idx + 1]];
+            outData[idx + 2] = table[fgData[fgIdx + 2] << 8 | outData[idx + 2]];
           }
         }
 
@@ -130,7 +120,7 @@ export default class Blend extends NodeImage {
       } else {
         // Jimp built-in blend mode
         let image = this.inputs[0].image.clone();
-        image.composite(this.inputs[1].image, blendX, blendY, {
+        composite(image, this.inputs[1].image, blendX, blendY, {
           mode: this.mode,
           opacitySource: opacitySource,
           opacityDest: opacityDest

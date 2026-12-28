@@ -5,6 +5,8 @@ import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
 import WorleyNoise from 'worley-noise';
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
+import { forEachRegion } from '../../../lib/nearestPoints.js';
 
 
 
@@ -79,22 +81,63 @@ export default class Worley extends NodeImage {
 
 
   writeToImage(image, seed, numPoints) {
-    let noise = new WorleyNoise({
+    const { width, height } = image.bitmap;
+    const noise = new WorleyNoise({
         numPoints: numPoints,
         seed: seed
     });
 
-    var img = noise.renderImage(image.bitmap.width, {normalize: true});
+    const img = this.getDistances(noise, width);
+    const words = getWords(image);
 
-    image.scan((x, y, idx) => {
-      const noise = Math.round(img[y * image.bitmap.width + x] * 255);
-      image.bitmap.data[idx] = noise;
-      image.bitmap.data[idx+1] = noise;
-      image.bitmap.data[idx+2] = noise;
-      image.bitmap.data[idx+3] = 255;
-    })
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        words[y * width + x] = greyWord(Math.round(img[y * width + x] * 255));
+      }
+    }
 
     return image;
+  }
+
+
+  // Same as noise.renderImage(size, {normalize: true}): how far each pixel of a
+  // square is from the nearest point, from 0 to 1
+  getDistances(noise, size) {
+    if (size < 2) {
+      return noise.renderImage(size, { normalize: true });
+    }
+
+    const step = 1 / (size - 1);
+    const xs = noise._points.map(point => point.x);
+    const ys = noise._points.map(point => point.y);
+    const distances = new Float64Array(size * size);
+    let min = Infinity;
+    let max = -Infinity;
+
+    forEachRegion(xs, ys, size, size, 1, (x0, y0, x1, y1, candidates, count) => {
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          let smallest = Infinity;
+          for (let i = 0; i < count; i++) {
+            const dx = x * step - xs[candidates[i]];
+            const dy = y * step - ys[candidates[i]];
+            const distance = dx * dx + dy * dy;
+            if (distance < smallest) smallest = distance;
+          }
+
+          const value = Math.sqrt(smallest);
+          distances[y * size + x] = value;
+          if (value < min) min = value;
+          if (value > max) max = value;
+        }
+      }
+    }, step);
+
+    const scale = 1 / (max - min);
+    for (let i = 0; i < distances.length; i++) {
+      distances[i] = (distances[i] - min) * scale;
+    }
+    return distances;
   }
 
 

@@ -40,17 +40,16 @@ export default class ChromaticAberration extends NodeImage {
       const cx = w / 2;
       const cy = h / 2;
 
+      const maxDist = Math.sqrt(cx * cx + cy * cy);
+
       for (let y = 0; y < h; y++) {
+        const dy = y - cy;
         for (let x = 0; x < w; x++) {
           const dx = x - cx;
-          const dy = y - cy;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          const maxDist = Math.sqrt(cx * cx + cy * cy);
           const factor = (dist / maxDist) * amount;
-
-          const angle = Math.atan2(dy, dx);
-          const offsetX = Math.cos(angle) * factor;
-          const offsetY = Math.sin(angle) * factor;
+          const offsetX = dist > 0 ? dx / dist * factor : 0;
+          const offsetY = dist > 0 ? dy / dist * factor : 0;
 
           // Red channel - shifted outward
           const rx = Math.min(w - 1, Math.max(0, Math.round(x + offsetX)));

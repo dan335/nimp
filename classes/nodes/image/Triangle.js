@@ -116,8 +116,8 @@ export default class Triangle extends NodeImage {
       hexColor = this.inputs[8].color;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
 
     const tc = tinycolor(hexColor);
     this.color = '#fff';

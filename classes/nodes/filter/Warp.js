@@ -3,6 +3,7 @@ import WarpProperties from './WarpProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 
 export default class Warp extends NodeImage {
@@ -39,9 +40,9 @@ export default class Warp extends NodeImage {
       const mw = map.bitmap.width;
       const mh = map.bitmap.height;
       const image = src.clone();
-      const srcData = src.bitmap.data;
+      const srcWords = getWords(src);
       const mapData = map.bitmap.data;
-      const data = image.bitmap.data;
+      const dstWords = getWords(image);
 
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -52,12 +53,9 @@ export default class Warp extends NodeImage {
           const offsetY = ((mapData[mapIdx + 1] - 128) / 128) * strength;
           const sx = Math.max(0, Math.min(w - 1, Math.round(x + offsetX)));
           const sy = Math.max(0, Math.min(h - 1, Math.round(y + offsetY)));
-          const srcIdx = (sy * w + sx) * 4;
-          const dstIdx = (y * w + x) * 4;
-          data[dstIdx] = srcData[srcIdx];
-          data[dstIdx + 1] = srcData[srcIdx + 1];
-          data[dstIdx + 2] = srcData[srcIdx + 2];
-          data[dstIdx + 3] = srcData[srcIdx + 3];
+          const srcIdx = sy * w + sx;
+          const dstIdx = y * w + x;
+          dstWords[dstIdx] = srcWords[srcIdx];
         }
       }
 

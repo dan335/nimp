@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import CurvesProperties from './CurvesProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { applyTables } from '../../../lib/pixelOps.js';
 
 
 export default class Curves extends NodeImage {
@@ -127,13 +128,7 @@ export default class Curves extends NodeImage {
 
       const lut = this.buildLUT();
       const image = this.inputs[0].image.clone();
-      const data = image.bitmap.data;
-
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = lut[data[i]];
-        data[i + 1] = lut[data[i + 1]];
-        data[i + 2] = lut[data[i + 2]];
-      }
+      applyTables(image, lut);
 
       this.image = image;
       super.run(inputThatTriggered);

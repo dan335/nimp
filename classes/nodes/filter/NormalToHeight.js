@@ -49,16 +49,35 @@ export default class NormalToHeight extends NodeImage {
       // Jacobi iteration
       let height = new Float32Array(w * h);
       let temp = new Float32Array(w * h);
+      // how much each pixel is higher than its neighbours
+      const slopeX = new Float64Array(w * h);
+      const slopeY = new Float64Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          slopeX[i] = dx[i] - (x > 0 ? dx[i - 1] : 0);
+          slopeY[i] = dy[i] - (y > 0 ? dy[i - w] : 0);
+        }
+      }
+
+      // there is nothing above the first row and below the last row
+      const empty = new Float32Array(w);
+
       for (let iter = 0; iter < iterations; iter++) {
         for (let y = 0; y < h; y++) {
+          const start = y * w;
+          const above = y > 0 ? height.subarray(start - w, start) : empty;
+          const row = height.subarray(start, start + w);
+          const below = y < h - 1 ? height.subarray(start + w, start + 2 * w) : empty;
+
+          let left = 0;
+          let center = row[0];
           for (let x = 0; x < w; x++) {
-            const left = x > 0 ? height[y * w + (x-1)] : 0;
-            const right = x < w-1 ? height[y * w + (x+1)] : 0;
-            const top = y > 0 ? height[(y-1) * w + x] : 0;
-            const bottom = y < h-1 ? height[(y+1) * w + x] : 0;
-            const dxVal = dx[y * w + x] - (x > 0 ? dx[y * w + (x-1)] : 0);
-            const dyVal = dy[y * w + x] - (y > 0 ? dy[(y-1) * w + x] : 0);
-            temp[y * w + x] = (left + right + top + bottom + dxVal + dyVal) / 4;
+            const right = x < w - 1 ? row[x + 1] : 0;
+            const i = start + x;
+            temp[i] = (left + right + above[x] + below[x] + slopeX[i] + slopeY[i]) / 4;
+            left = center;
+            center = right;
           }
         }
         [height, temp] = [temp, height];

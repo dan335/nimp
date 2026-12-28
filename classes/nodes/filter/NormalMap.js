@@ -3,6 +3,7 @@ import NormalMapProperties from './NormalMapProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { forEachSobelRow, getHeights } from '../../../lib/pixelOps.js';
 
 // https://stackoverflow.com/questions/2368728/can-normal-maps-be-generated-from-a-texture/2368794#2368794
 
@@ -45,69 +46,31 @@ export default class NormalMap extends NodeImage {
   }
 
 
-  intensity(image, row, column) {
-    const index = image.getPixelIndex(this.clamp(column, image.bitmap.width), this.clamp(row, image.bitmap.height));
-    const average = (image.bitmap.data[index] + image.bitmap.data[index+1] + image.bitmap.data[index+2]) / 3;
-    return average / 255;
-  }
-
-
-  clamp(px, pMax) {
-    if (px > pMax) {
-      return pMax;
-    } else if (px < 0) {
-      return 0;
-    } else {
-      return px;
-    }
-  }
-
-
   mapComponent(px) {
     return (px + 1) * (255 / 2);
   }
 
 
   heightToNormal(image, pStrength = 2) {
+    const { data, width, height } = image.bitmap;
+    const heights = getHeights(image);
+    const dz = 1 / pStrength;
 
-    // copy dadta
-    let data = [...image.bitmap.data];
-
-    for (let row = 0; row < image.bitmap.height; row++) {
-      for (let column = 0; column < image.bitmap.width; column++) {
-        const tl = this.intensity(image, row-1, column-1);
-        const t = this.intensity(image, row-1, column);
-        const tr = this.intensity(image, row-1, column+1);
-        const r = this.intensity(image, row, column+1);
-        const br = this.intensity(image, row+1, column+1);
-        const b = this.intensity(image, row+1, column);
-        const bl = this.intensity(image, row+1, column-1);
-        const l = this.intensity(image, row, column-1);
-
-        // sobel filter
-        let dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
-        let dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
-        let dz = 1 / pStrength;
+    forEachSobelRow(heights, width, height, (y, slopesX, slopesY) => {
+      for (let x = 0; x < width; x++) {
+        const dx = slopesX[x];
+        const dy = slopesY[x];
 
         // normalize vector
         const magnitude = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        dx = dx / magnitude;
-        dy = dy / magnitude;
-        dz = dz / magnitude;
 
-        // convert to rgb
-        const red = this.mapComponent(dx);
-        const green = this.mapComponent(dy);
-        const blue = this.mapComponent(dz);
-
-        const index = image.getPixelIndex(column, row);
-        data[index] = red;
-        data[index+1] = green;
-        data[index+2] = blue;
+        const index = (y * width + x) * 4;
+        data[index] = this.mapComponent(dx / magnitude);
+        data[index+1] = this.mapComponent(dy / magnitude);
+        data[index+2] = this.mapComponent(dz / magnitude);
       }
-    }
+    });
 
-    image.bitmap.data = data;
     return image;
   }
 }

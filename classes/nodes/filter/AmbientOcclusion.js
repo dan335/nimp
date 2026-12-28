@@ -48,52 +48,86 @@ export default class AmbientOcclusion extends NodeImage {
 
 
   applyFilter(image, radius) {
+    const { data, width: w, height: h } = image.bitmap;
+    const src = Uint8Array.from(data);
 
-    // copy data
-    let data = [...image.bitmap.data];
     const area = Math.PI * radius * radius;
     const maxOcclusion = 1.5707963267948966 * area * 0.00028;
 
-    for (let x = 0; x < image.bitmap.width; x++) {
-      for (let y = 0; y < image.bitmap.height; y++) {
-        const height = this.height(image, x, y);
-        const index = image.getPixelIndex(x, y);
-        let occlusion = 0;
-
-        for (let px = Math.max(0, x - radius); px < Math.min(image.bitmap.width, x + radius); px++) {
-          for (let py = Math.max(0, y - radius); py < Math.min(image.bitmap.height, y + radius); py++) {
-            if (!(x == px && y == py)) {
-              const distance = this.distance(x, y, px, py);
-              if (distance <= radius) {
-                const heightDiff = this.height(image, px, py) - height;
-                if (heightDiff > 0) {
-                  occlusion += (Math.atan(heightDiff, distance)) * (1 / (1 + distance));
-                }
-              }
-            }
-          }
-        }
-
-        data[index] = Math.round(255 - occlusion / maxOcclusion);
-        data[index+1] = Math.round(255 - occlusion / maxOcclusion);
-        data[index+2] = Math.round(255 - occlusion / maxOcclusion);
+    // Red + green + blue is the height of a pixel. Column by column, because
+    // that's the order in which they are used.
+    const heights = new Uint16Array(w * h);
+    for (let x = 0; x < w; x++) {
+      for (let y = 0; y < h; y++) {
+        const i = (y * w + x) * 4;
+        heights[x * h + y] = src[i] + src[i + 1] + src[i + 2];
       }
     }
 
-    image.bitmap.data = data;
+    // How much light a higher pixel takes away, for each height of the pixel
+    // itself. Only made for heights that are in the image.
+    const tables = new Array(766).fill(null);
+    const getTable = height => {
+      const table = new Float64Array(766);
+      for (let i = height + 1; i < table.length; i++) {
+        table[i] = Math.atan(i / 3 / 255 - height / 3 / 255);
+      }
+      return table;
+    };
+
+    // Weights of the pixels around a pixel. The distance is only different per
+    // pixel if radius isn't a whole number and the pixel is near an edge.
+    const size = Math.max(0, Math.ceil(radius)) * 2;
+    const getWeights = (offsetX, offsetY) => {
+      const weights = new Float64Array(size * size);
+      for (let i = 0; i < size; i++) {
+        for (let k = 0; k < size; k++) {
+          const a = offsetX + i;
+          const b = offsetY + k;
+          const distance = Math.sqrt(a * a + b * b);
+          weights[i * size + k] = distance <= radius ? 1 / (1 + distance) : 0;
+        }
+      }
+      return weights;
+    };
+    const innerWeights = getWeights(-radius, -radius);
+
+    for (let x = 0; x < w; x++) {
+      const startX = Math.max(0, x - radius);
+      const endX = Math.min(w, x + radius);
+
+      for (let y = 0; y < h; y++) {
+        const startY = Math.max(0, y - radius);
+        const endY = Math.min(h, y + radius);
+
+        const height = heights[x * h + y];
+        const table = tables[height] || (tables[height] = getTable(height));
+
+        let weights = innerWeights;
+        let skipX = startX - x + radius;
+        let skipY = startY - y + radius;
+        if (!Number.isInteger(skipX) || !Number.isInteger(skipY)) {
+          weights = getWeights(startX - x, startY - y);
+          skipX = 0;
+          skipY = 0;
+        }
+
+        let occlusion = 0;
+        for (let px = startX, i = skipX; px < endX; px++, i++) {
+          const column = Math.min(w - 1, Math.round(px)) * h;
+          for (let py = startY, k = i * size + skipY; py < endY; py++, k++) {
+            occlusion += table[heights[column + Math.min(h - 1, Math.round(py))]] * weights[k];
+          }
+        }
+
+        const index = (y * w + x) * 4;
+        const value = Math.round(255 - occlusion / maxOcclusion);
+        data[index] = value;
+        data[index+1] = value;
+        data[index+2] = value;
+      }
+    }
+
     return image;
-  }
-
-
-  height(image, x, y) {
-    const index = image.getPixelIndex(x, y);
-    return (image.bitmap.data[index] + image.bitmap.data[index+1] + image.bitmap.data[index+2]) / 3 / 255;
-  }
-
-
-  distance(x1, y1, x2, y2) {
-    const a = x1 - x2;
-    const b = y1 - y2;
-    return Math.sqrt(a*a + b*b);
   }
 }

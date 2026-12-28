@@ -4,6 +4,8 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord, mulberry32 } from '../../../lib/pixelOps.js';
+import { forEachRegion } from '../../../lib/nearestPoints.js';
 
 
 export default class Voronoi extends NodeImage {
@@ -41,16 +43,6 @@ export default class Voronoi extends NodeImage {
   }
 
 
-  mulberry32(a) {
-    return function() {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
-
-
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
@@ -69,64 +61,56 @@ export default class Voronoi extends NodeImage {
     height = Math.max(1, Math.round(height));
     numPoints = Math.max(1, Math.min(1000, Math.round(numPoints)));
 
-    const rand = this.mulberry32(seed);
+    const rand = mulberry32(seed);
 
     // Generate random points with random colors
-    const pts = [];
+    const xs = [];
+    const ys = [];
+    const colors = [];
     for (let i = 0; i < numPoints; i++) {
-      pts.push({
-        x: rand() * width,
-        y: rand() * height,
-        color: Math.round(rand() * 255)
-      });
+      xs.push(rand() * width);
+      ys.push(rand() * height);
+      colors.push(greyWord(Math.round(rand() * 255)));
     }
 
-    const image = new Jimp({ width, height, color: 0x000000ff });
-    const data = image.bitmap.data;
+    const image = new Jimp({ width, height });
+    const words = getWords(image);
     const mode = this.mode;
+    const nearest = mode === 'edge' ? 2 : 1;
 
-    // Find max possible distance for normalization (edge distance mode)
-    let maxEdgeDist = 0;
+    forEachRegion(xs, ys, width, height, nearest, (x0, y0, x1, y1, candidates, count) => {
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          let minDist = Infinity;
+          let secondDist = Infinity;
+          let closestIdx = 0;
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        let minDist = Infinity;
-        let secondDist = Infinity;
-        let closestIdx = 0;
-
-        for (let i = 0; i < pts.length; i++) {
-          const dx = x - pts[i].x;
-          const dy = y - pts[i].y;
-          const dist = dx * dx + dy * dy;
-
-          if (dist < minDist) {
-            secondDist = minDist;
-            minDist = dist;
-            closestIdx = i;
-          } else if (dist < secondDist) {
-            secondDist = dist;
+          for (let i = 0; i < count; i++) {
+            const dx = x - xs[candidates[i]];
+            const dy = y - ys[candidates[i]];
+            const dist = dx * dx + dy * dy;
+            if (dist < minDist) {
+              secondDist = minDist;
+              minDist = dist;
+              closestIdx = candidates[i];
+            } else if (dist < secondDist) {
+              secondDist = dist;
+            }
           }
+
+          let word = 0xff000000;
+          if (mode === 'cell') {
+            word = colors[closestIdx];
+          } else if (mode === 'distance') {
+            word = greyWord(Math.min(255, Math.round(Math.sqrt(minDist) * 2)));
+          } else if (mode === 'edge') {
+            const edge = Math.sqrt(secondDist) - Math.sqrt(minDist);
+            word = greyWord(Math.min(255, Math.round(edge * 5)));
+          }
+          words[y * width + x] = word;
         }
-
-        const idx = (y * width + x) * 4;
-        let v;
-
-        if (mode === 'cell') {
-          v = pts[closestIdx].color;
-        } else if (mode === 'distance') {
-          v = Math.min(255, Math.round(Math.sqrt(minDist) * 2));
-        } else if (mode === 'edge') {
-          const edge = Math.sqrt(secondDist) - Math.sqrt(minDist);
-          v = Math.min(255, Math.round(edge * 5));
-          if (edge > maxEdgeDist) maxEdgeDist = edge;
-        }
-
-        data[idx] = v;
-        data[idx + 1] = v;
-        data[idx + 2] = v;
-        data[idx + 3] = 255;
       }
-    }
+    });
 
     this.image = image;
     super.run(inputThatTriggered);

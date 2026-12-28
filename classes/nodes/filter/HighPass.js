@@ -3,6 +3,7 @@ import HighPassProperties from './HighPassProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { blur } from '../../../lib/blur.js';
 
 export default class HighPass extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -35,17 +36,22 @@ export default class HighPass extends NodeImage {
       strength = Math.max(0, Math.min(5, strength));
 
       const original = this.inputs[0].image;
-      const blurred = original.clone().blur(radius);
+      const blurred = blur(original.clone(), radius);
       const image = original.clone();
       const srcData = original.bitmap.data;
       const blurData = blurred.bitmap.data;
       const outData = image.bitmap.data;
 
+      // the result for every possible difference, from -255 to 255
+      const table = new Uint8Array(511);
+      for (let i = 0; i < table.length; i++) {
+        table[i] = Math.max(0, Math.min(255, Math.round(128 + (i - 255) * strength)));
+      }
+
       for (let i = 0; i < srcData.length; i += 4) {
-        outData[i] = Math.max(0, Math.min(255, Math.round(128 + (srcData[i] - blurData[i]) * strength)));
-        outData[i + 1] = Math.max(0, Math.min(255, Math.round(128 + (srcData[i + 1] - blurData[i + 1]) * strength)));
-        outData[i + 2] = Math.max(0, Math.min(255, Math.round(128 + (srcData[i + 2] - blurData[i + 2]) * strength)));
-        outData[i + 3] = srcData[i + 3];
+        outData[i] = table[srcData[i] - blurData[i] + 255];
+        outData[i + 1] = table[srcData[i + 1] - blurData[i + 1] + 255];
+        outData[i + 2] = table[srcData[i + 2] - blurData[i + 2] + 255];
       }
 
       this.image = image;

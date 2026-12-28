@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import SobelProperties from './SobelProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { forEachSobelRow, getHeights } from '../../../lib/pixelOps.js';
 
 export default class Sobel extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -32,61 +33,23 @@ export default class Sobel extends NodeImage {
   }
 
 
-  intensity(image, row, column) {
-    const index = image.getPixelIndex(this.clamp(column, image.bitmap.width), this.clamp(row, image.bitmap.height));
-    const average = (image.bitmap.data[index] + image.bitmap.data[index+1] + image.bitmap.data[index+2]) / 3;
-    return average / 255;
-  }
+  heightToNormal(image) {
+    const { data, width, height } = image.bitmap;
+    const heights = getHeights(image);
 
+    forEachSobelRow(heights, width, height, (y, slopesX, slopesY) => {
+      for (let x = 0; x < width; x++) {
+        const dx = slopesX[x];
+        const dy = slopesY[x];
+        const magnitude = Math.min(1, Math.sqrt(dx * dx + dy * dy));
 
-  clamp(px, pMax) {
-    if (px > pMax) {
-      return pMax;
-    } else if (px < 0) {
-      return 0;
-    } else {
-      return px;
-    }
-  }
-
-
-  mapComponent(px) {
-    return (px + 1) * (255 / 2);
-  }
-
-
-  heightToNormal(image, pStrength = 2) {
-
-    // copy dadta
-    let data = [...image.bitmap.data];
-
-    for (let row = 0; row < image.bitmap.height; row++) {
-      for (let column = 0; column < image.bitmap.width; column++) {
-        const tl = this.intensity(image, row-1, column-1);
-        const t = this.intensity(image, row-1, column);
-        const tr = this.intensity(image, row-1, column+1);
-        const r = this.intensity(image, row, column+1);
-        const br = this.intensity(image, row+1, column+1);
-        const b = this.intensity(image, row+1, column);
-        const bl = this.intensity(image, row+1, column-1);
-        const l = this.intensity(image, row, column-1);
-
-        // sobel filter
-        let dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
-        let dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
-
-        // // normalize vector
-        let magnitude = Math.sqrt(dx * dx + dy * dy);
-        magnitude = Math.min(1, Math.max(0, magnitude));
-
-        const index = image.getPixelIndex(column, row);
+        const index = (y * width + x) * 4;
         data[index] = magnitude * 255;
         data[index+1] = magnitude * 255;
         data[index+2] = magnitude * 255;
       }
-    }
+    });
 
-    image.bitmap.data = data;
     return image;
   }
 }

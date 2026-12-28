@@ -3,6 +3,7 @@ import ChannelMergeProperties from './ChannelMergeProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import { Jimp } from "jimp";
+import { luminance } from '../../../lib/pixelOps.js';
 
 
 export default class ChannelMerge extends NodeImage {
@@ -26,19 +27,9 @@ export default class ChannelMerge extends NodeImage {
       this.bg.classList.add('running');
       this.runTimer = Date.now();
 
-      if (this.isInsideALoop) {
-        this.image = this.createImage(this.inputs[0].image.clone().greyscale(), this.inputs[1].image.clone().greyscale(), this.inputs[2].image.clone().greyscale(), this.inputs[3].image.clone().greyscale());
-        super.run(inputThatTriggered);
-
-      } else {
-        let red = this.inputs[0].image.clone().greyscale();
-        let green = this.inputs[1].image.clone().greyscale();
-        let blue = this.inputs[2].image.clone().greyscale();
-        let alpha = this.inputs[3].image.clone().greyscale();
-
-        this.image = this.createImage(red, green, blue, alpha);
-        super.run(inputThatTriggered);
-      }
+      const [red, green, blue, alpha] = this.inputs.map(input => input.image);
+      this.image = this.createImage(red, green, blue, alpha);
+      super.run(inputThatTriggered);
     } else {
       this.runTimer = Date.now();
       this.image = null;
@@ -47,14 +38,19 @@ export default class ChannelMerge extends NodeImage {
   }
 
 
-  createImage(red, green, blue, alpha) {
-    let image = new Jimp({ width: red.bitmap.width, height: red.bitmap.height, color: 0x000000ff });
+  // each channel is the brightness of one of the images
+  createImage(...images) {
+    const { width, height } = images[0].bitmap;
+    const image = new Jimp({ width, height });
+    const data = image.bitmap.data;
 
-    image.scan((x, y, idx) => {
-      image.bitmap.data[idx] = red.bitmap.data[idx];
-      image.bitmap.data[idx+1] = green.bitmap.data[idx];
-      image.bitmap.data[idx+2] = blue.bitmap.data[idx];
-      image.bitmap.data[idx+3] = alpha.bitmap.data[idx];
+    images.forEach((source, c) => {
+      const srcData = source.bitmap.data;
+      // the other images can be smaller
+      const end = Math.min(data.length, srcData.length);
+      for (let i = 0; i < end; i += 4) {
+        data[i + c] = luminance(srcData[i], srcData[i + 1], srcData[i + 2]);
+      }
     });
 
     return image;

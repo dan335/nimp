@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class CurvatureFromNormal extends NodeImage {
@@ -37,27 +38,27 @@ export default class CurvatureFromNormal extends NodeImage {
       const h = src.bitmap.height;
       const srcData = src.bitmap.data;
       const image = new Jimp({ width: w, height: h });
-      const data = image.bitmap.data;
+      const words = getWords(image);
+
+      // from 0 - 255 to -1 - 1
+      const directions = new Float64Array(256);
+      for (let i = 0; i < directions.length; i++) {
+        directions[i] = i / 255 * 2 - 1;
+      }
 
       for (let y = 0; y < h; y++) {
+        const row = y * w;
+        const below = Math.min(h - 1, y + 1) * w;
         for (let x = 0; x < w; x++) {
-          const idx = (y * w + x) * 4;
-          const nx = srcData[idx] / 255 * 2 - 1;
-          const ny = srcData[idx+1] / 255 * 2 - 1;
+          const nx = directions[srcData[(row + x) * 4]];
+          const ny = directions[srcData[(row + x) * 4 + 1]];
+          const nxR = directions[srcData[(row + Math.min(w - 1, x + 1)) * 4]];
+          const nyB = directions[srcData[(below + x) * 4]];
 
-          // Get neighbors
-          const rightIdx = (y * w + Math.min(w-1, x+1)) * 4;
-          const bottomIdx = (Math.min(h-1, y+1) * w + x) * 4;
-          const nxR = srcData[rightIdx] / 255 * 2 - 1;
-          const nyB = srcData[bottomIdx] / 255 * 2 - 1;
-
+          // Divergence = curvature
           const divergence = ((nxR - nx) + (nyB - ny)) * strength;
           const val = Math.max(0, Math.min(255, Math.round(divergence * 128 + 128)));
-
-          data[idx] = val;
-          data[idx+1] = val;
-          data[idx+2] = val;
-          data[idx+3] = 255;
+          words[row + x] = greyWord(val);
         }
       }
 

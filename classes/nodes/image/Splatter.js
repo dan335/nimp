@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord, mulberry32 } from '../../../lib/pixelOps.js';
 
 
 export default class Splatter extends NodeImage {
@@ -43,16 +44,6 @@ export default class Splatter extends NodeImage {
   }
 
 
-  mulberry32(a) {
-    return function() {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
-
-
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
@@ -71,9 +62,9 @@ export default class Splatter extends NodeImage {
     height = Math.max(1, Math.round(height));
     count = Math.max(1, Math.min(500, Math.round(count)));
 
-    const rand = this.mulberry32(seed);
-    const image = new Jimp({ width, height, color: 0x000000ff });
-    const data = image.bitmap.data;
+    const rand = mulberry32(seed);
+    const image = new Jimp({ width, height });
+    const words = getWords(image);
 
     const minR = Math.max(1, this.minRadius);
     const maxR = Math.max(minR, this.maxRadius);
@@ -89,29 +80,31 @@ export default class Splatter extends NodeImage {
       });
     }
 
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        let maxVal = 0;
+    // draw each blob over the previous ones, only where it is
+    const values = new Float64Array(width * height);
+    for (const { x: centerX, y: centerY, r, brightness } of blobs) {
+      const x0 = Math.max(0, Math.floor(centerX - r));
+      const x1 = Math.min(width - 1, Math.ceil(centerX + r));
+      const y0 = Math.max(0, Math.floor(centerY - r));
+      const y1 = Math.min(height - 1, Math.ceil(centerY + r));
 
-        for (let i = 0; i < blobs.length; i++) {
-          const dx = x - blobs[i].x;
-          const dy = y - blobs[i].y;
+      for (let y = y0; y <= y1; y++) {
+        const dy = y - centerY;
+        for (let x = x0; x <= x1; x++) {
+          const dx = x - centerX;
           const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < blobs[i].r) {
-            const falloff = 1 - dist / blobs[i].r;
-            const val = falloff * falloff * blobs[i].brightness;
-            if (val > maxVal) maxVal = val;
+          if (dist < r) {
+            const falloff = 1 - dist / r;
+            const val = falloff * falloff * brightness;
+            const i = y * width + x;
+            if (val > values[i]) values[i] = val;
           }
         }
-
-        const v = Math.min(255, Math.round(maxVal));
-        const idx = (y * width + x) * 4;
-        data[idx] = v;
-        data[idx + 1] = v;
-        data[idx + 2] = v;
-        data[idx + 3] = 255;
       }
+    }
+
+    for (let i = 0; i < values.length; i++) {
+      words[i] = greyWord(Math.min(255, Math.round(values[i])));
     }
 
     this.image = image;

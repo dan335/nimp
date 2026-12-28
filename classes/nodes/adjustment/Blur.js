@@ -3,6 +3,7 @@ import BlurProperties from './BlurProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { blur } from '../../../lib/blur.js';
 
 
 export default class Blur extends NodeImage {
@@ -38,7 +39,7 @@ export default class Blur extends NodeImage {
       radius = Math.round(radius);
 
       const image = this.inputs[0].image.clone();
-      image.blur(radius);
+      blur(image, radius);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

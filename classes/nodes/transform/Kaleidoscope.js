@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords } from '../../../lib/pixelOps.js';
 
 export default class Kaleidoscope extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -47,8 +48,8 @@ export default class Kaleidoscope extends NodeImage {
       const w = src.bitmap.width;
       const h = src.bitmap.height;
       const image = new Jimp({ width: w, height: h });
-      const srcData = src.bitmap.data;
-      const dstData = image.bitmap.data;
+      const srcWords = getWords(src);
+      const dstWords = getWords(image);
       const cx = w / 2;
       const cy = h / 2;
       const segAngle = (2 * Math.PI) / segments;
@@ -71,12 +72,9 @@ export default class Kaleidoscope extends NodeImage {
           const srcY = Math.round(cy + dist * Math.sin(localAngle));
           const clampX = Math.max(0, Math.min(w - 1, srcX));
           const clampY = Math.max(0, Math.min(h - 1, srcY));
-          const si = (clampY * w + clampX) * 4;
-          const di = (y * w + x) * 4;
-          dstData[di] = srcData[si];
-          dstData[di+1] = srcData[si+1];
-          dstData[di+2] = srcData[si+2];
-          dstData[di+3] = srcData[si+3];
+          const si = clampY * w + clampX;
+          const di = y * w + x;
+          dstWords[di] = srcWords[si];
         }
       }
       this.image = image;

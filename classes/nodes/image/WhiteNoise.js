@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { mulberry32 } from '../../../lib/pixelOps.js';
 
 export default class WhiteNoise extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -33,16 +34,6 @@ export default class WhiteNoise extends NodeImage {
     return json;
   }
 
-  // Simple seeded PRNG (mulberry32)
-  mulberry32(a) {
-    return function() {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
-
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
@@ -60,7 +51,7 @@ export default class WhiteNoise extends NodeImage {
 
     const image = new Jimp({ width, height, color: 0x000000ff });
     const data = image.bitmap.data;
-    const rand = this.mulberry32(seed);
+    const rand = mulberry32(seed);
 
     for (let i = 0; i < data.length; i += 4) {
       const v = (rand() * 256) | 0;

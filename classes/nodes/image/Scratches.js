@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class Scratches extends NodeImage {
@@ -74,8 +75,8 @@ export default class Scratches extends NodeImage {
       length = this.inputs[4].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     count = Math.max(0, Math.floor(count));
     length = Math.max(1, length);
 
@@ -83,12 +84,7 @@ export default class Scratches extends NodeImage {
 
     // Start with black image (already default)
     // Set all pixels to black with full alpha
-    image.scan((x, y, idx) => {
-      image.bitmap.data[idx] = 0;
-      image.bitmap.data[idx + 1] = 0;
-      image.bitmap.data[idx + 2] = 0;
-      image.bitmap.data[idx + 3] = 255;
-    });
+    getWords(image).fill(greyWord(0));
 
     const rng = this.seededRandom(seed);
 

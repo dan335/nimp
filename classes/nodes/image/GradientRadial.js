@@ -52,8 +52,8 @@ export default class GradientRadial extends NodeImage {
     if (this.inputs[2].color != null) colorA = this.inputs[2].color.clone();
     if (this.inputs[3].color != null) colorB = this.inputs[3].color.clone();
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
 
     if (!colorA.isValid()) colorA = tinycolor('#fff');
     if (!colorB.isValid()) colorB = tinycolor('#000');
@@ -61,21 +61,29 @@ export default class GradientRadial extends NodeImage {
     const rgbA = colorA.toRgb();
     const rgbB = colorB.toRgb();
 
-    const image = new Jimp({ width, height, color: 0x000000ff });
+    const image = new Jimp({ width, height });
     const cx = width / 2;
     const cy = height / 2;
     const maxDist = Math.sqrt(cx * cx + cy * cy);
 
-    image.scan((x, y, idx) => {
-      const dx = x - cx;
-      const dy = y - cy;
-      const dist = Math.min(1, Math.sqrt(dx * dx + dy * dy) / maxDist);
+    const data = image.bitmap.data;
+    const rangeR = rgbB.r - rgbA.r;
+    const rangeG = rgbB.g - rgbA.g;
+    const rangeB = rgbB.b - rgbA.b;
+    const rangeA = rgbB.a - rgbA.a;
 
-      image.bitmap.data[idx] = Math.round(rgbA.r + (rgbB.r - rgbA.r) * dist);
-      image.bitmap.data[idx + 1] = Math.round(rgbA.g + (rgbB.g - rgbA.g) * dist);
-      image.bitmap.data[idx + 2] = Math.round(rgbA.b + (rgbB.b - rgbA.b) * dist);
-      image.bitmap.data[idx + 3] = Math.round((rgbA.a + (rgbB.a - rgbA.a) * dist) * 255);
-    });
+    for (let y = 0; y < height; y++) {
+      const dy = y - cy;
+      for (let x = 0; x < width; x++) {
+        const dx = x - cx;
+        const t = Math.min(1, Math.sqrt(dx * dx + dy * dy) / maxDist);
+        const idx = (y * width + x) * 4;
+        data[idx] = Math.round(rgbA.r + rangeR * t);
+        data[idx + 1] = Math.round(rgbA.g + rangeG * t);
+        data[idx + 2] = Math.round(rgbA.b + rangeB * t);
+        data[idx + 3] = Math.round((rgbA.a + rangeA * t) * 255);
+      }
+    }
 
     this.image = image;
     super.run(inputThatTriggered);

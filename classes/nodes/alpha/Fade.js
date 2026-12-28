@@ -3,6 +3,7 @@ import FadeProperties from './FadeProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { applyAlphaTable, createTable } from '../../../lib/pixelOps.js';
 
 
 export default class Fade extends NodeImage {
@@ -35,7 +36,7 @@ export default class Fade extends NodeImage {
       amount = Math.min(1, Math.max(0, amount));
 
       let image = this.inputs[0].image.clone();
-      image.fade(amount);
+      applyAlphaTable(image, createTable(alpha => alpha * (1 - amount)));
       this.image = image;
       super.run(inputThatTriggered);
     } else {

@@ -37,36 +37,51 @@ export default class MedianFilter extends NodeImage {
       const image = src.clone();
       const outData = image.bitmap.data;
 
-      const size = (2 * radius + 1) * (2 * radius + 1);
-      const rArr = new Uint8Array(size);
-      const gArr = new Uint8Array(size);
-      const bArr = new Uint8Array(size);
+      const side = 2 * radius + 1;
+      const middle = (side * side) >> 1;
 
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          let count = 0;
+      // Move over each row and keep count of the values around the pixel. Most
+      // of them are the same for the next pixel.
+      const counts = new Uint16Array(256);
+      for (let c = 0; c < 3; c++) {
+        for (let y = 0; y < h; y++) {
+          counts.fill(0);
+          let median = 0;
+          let below = 0; // how many values are less than median
 
-          for (let ky = -radius; ky <= radius; ky++) {
-            for (let kx = -radius; kx <= radius; kx++) {
-              const sx = Math.min(w - 1, Math.max(0, x + kx));
+          for (let kx = -radius; kx <= radius; kx++) {
+            const sx = Math.min(w - 1, Math.max(0, kx));
+            for (let ky = -radius; ky <= radius; ky++) {
               const sy = Math.min(h - 1, Math.max(0, y + ky));
-              const si = (sy * w + sx) * 4;
-              rArr[count] = srcData[si];
-              gArr[count] = srcData[si + 1];
-              bArr[count] = srcData[si + 2];
-              count++;
+              counts[srcData[(sy * w + sx) * 4 + c]]++;
             }
           }
 
-          rArr.sort();
-          gArr.sort();
-          bArr.sort();
+          for (let x = 0; x < w; x++) {
+            if (x > 0) {
+              const enters = Math.min(w - 1, x + radius);
+              const leaves = Math.max(0, x - radius - 1);
+              for (let ky = -radius; ky <= radius; ky++) {
+                const row = Math.min(h - 1, Math.max(0, y + ky)) * w;
+                const added = srcData[(row + enters) * 4 + c];
+                const removed = srcData[(row + leaves) * 4 + c];
+                counts[added]++;
+                counts[removed]--;
+                if (added < median) below++;
+                if (removed < median) below--;
+              }
+            }
 
-          const mid = count >> 1;
-          const idx = (y * w + x) * 4;
-          outData[idx] = rArr[mid];
-          outData[idx + 1] = gArr[mid];
-          outData[idx + 2] = bArr[mid];
+            while (below > middle) {
+              median--;
+              below -= counts[median];
+            }
+            while (below + counts[median] <= middle) {
+              below += counts[median];
+              median++;
+            }
+            outData[(y * w + x) * 4 + c] = median;
+          }
         }
       }
 

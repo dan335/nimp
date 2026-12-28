@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord, mulberry32 } from '../../../lib/pixelOps.js';
 
 
 export default class PerlinNoise extends NodeImage {
@@ -39,16 +40,6 @@ export default class PerlinNoise extends NodeImage {
   }
 
 
-  mulberry32(a) {
-    return function() {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    }
-  }
-
-
   run(inputThatTriggered) {
     this.bg.classList.add('running');
     this.runTimer = Date.now();
@@ -68,7 +59,7 @@ export default class PerlinNoise extends NodeImage {
     scale = Math.max(0.1, scale);
 
     // Generate permutation table from seed
-    const rand = this.mulberry32(seed);
+    const rand = mulberry32(seed);
     const perm = new Uint8Array(512);
     const p = new Uint8Array(256);
     for (let i = 0; i < 256; i++) p[i] = i;
@@ -79,54 +70,49 @@ export default class PerlinNoise extends NodeImage {
     for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
 
     // Gradient vectors
-    const grad2 = [[1,1],[-1,1],[1,-1],[-1,-1],[1,0],[-1,0],[0,1],[0,-1]];
-
-    function dot2(g, x, y) { return g[0]*x + g[1]*y; }
+    const gradX = [1, -1, 1, -1, 1, -1, 0, 0];
+    const gradY = [1, 1, -1, -1, 0, 0, 1, -1];
 
     function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
-    function lerp(t, a, b) { return a + t * (b - a); }
 
-    function perlin2(x, y) {
-      const X = Math.floor(x) & 255;
-      const Y = Math.floor(y) & 255;
-      const xf = x - Math.floor(x);
-      const yf = y - Math.floor(y);
-      const u = fade(xf);
-      const v = fade(yf);
-
-      const aa = perm[perm[X] + Y];
-      const ab = perm[perm[X] + Y + 1];
-      const ba = perm[perm[X + 1] + Y];
-      const bb = perm[perm[X + 1] + Y + 1];
-
-      const g00 = grad2[aa & 7];
-      const g10 = grad2[ba & 7];
-      const g01 = grad2[ab & 7];
-      const g11 = grad2[bb & 7];
-
-      const n00 = dot2(g00, xf, yf);
-      const n10 = dot2(g10, xf - 1, yf);
-      const n01 = dot2(g01, xf, yf - 1);
-      const n11 = dot2(g11, xf - 1, yf - 1);
-
-      return lerp(v, lerp(u, n00, n10), lerp(u, n01, n11));
+    // everything that is the same for a whole column
+    const cells = new Uint8Array(width);
+    const xfs = new Float64Array(width);
+    const us = new Float64Array(width);
+    for (let x = 0; x < width; x++) {
+      const nx = x / width * scale;
+      cells[x] = Math.floor(nx) & 255;
+      xfs[x] = nx - Math.floor(nx);
+      us[x] = fade(xfs[x]);
     }
 
-    const image = new Jimp({ width, height, color: 0x000000ff });
-    const data = image.bitmap.data;
+    const image = new Jimp({ width, height });
+    const words = getWords(image);
 
     for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const nx = x / width * scale;
-        const ny = y / height * scale;
-        const val = (perlin2(nx, ny) + 1) * 0.5;
-        const v = Math.max(0, Math.min(255, Math.round(val * 255)));
+      const ny = y / height * scale;
+      const Y = Math.floor(ny) & 255;
+      const yf = ny - Math.floor(ny);
+      const v = fade(yf);
 
-        const idx = (y * width + x) * 4;
-        data[idx] = v;
-        data[idx + 1] = v;
-        data[idx + 2] = v;
-        data[idx + 3] = 255;
+      for (let x = 0; x < width; x++) {
+        const X = cells[x];
+        const xf = xfs[x];
+        const u = us[x];
+
+        const g00 = perm[perm[X] + Y] & 7;
+        const g01 = perm[perm[X] + Y + 1] & 7;
+        const g10 = perm[perm[X + 1] + Y] & 7;
+        const g11 = perm[perm[X + 1] + Y + 1] & 7;
+        const n00 = gradX[g00] * xf + gradY[g00] * yf;
+        const n10 = gradX[g10] * (xf - 1) + gradY[g10] * yf;
+        const n01 = gradX[g01] * xf + gradY[g01] * (yf - 1);
+        const n11 = gradX[g11] * (xf - 1) + gradY[g11] * (yf - 1);
+        const top = n00 + u * (n10 - n00);
+        const bottom = n01 + u * (n11 - n01);
+
+        const val = (top + v * (bottom - top) + 1) * 0.5;
+        words[y * width + x] = greyWord(Math.max(0, Math.min(255, Math.round(val * 255))));
       }
     }
 

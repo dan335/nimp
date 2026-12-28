@@ -3,6 +3,7 @@ import ChannelSplitProperties from './ChannelSplitProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import { Jimp } from "jimp";
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class ChannelSplit extends NodeImage {
@@ -26,29 +27,14 @@ export default class ChannelSplit extends NodeImage {
       this.bg.classList.add('running');
       this.runTimer = Date.now();
 
-      if (this.isInsideALoop) {
-        let image = this.inputs[0].image.clone();
-
-        const images = this.createImages(image);
-        this.redImage = images.red;
-        this.greenImage = images.green;
-        this.blueImage = images.blue;
-        this.alphaImage = images.alpha;
-
-        this.image = image;
-        super.run(inputThatTriggered);
-
-      } else {
-        const image = this.inputs[0].image.clone();
-        const images = this.createImages(image);
-        this.redImage = images.red;
-        this.greenImage = images.green;
-        this.blueImage = images.blue;
-        this.alphaImage = images.alpha;
-
-        this.image = image;
-        super.run(inputThatTriggered);
-      }
+      const image = this.inputs[0].image.clone();
+      const images = this.createImages(image);
+      this.redImage = images.red;
+      this.greenImage = images.green;
+      this.blueImage = images.blue;
+      this.alphaImage = images.alpha;
+      this.image = image;
+      super.run(inputThatTriggered);
     } else {
       this.runTimer = Date.now();
       this.image = null;
@@ -58,38 +44,18 @@ export default class ChannelSplit extends NodeImage {
 
 
   createImages(image) {
-    let redImage = new Jimp({ width: image.bitmap.width, height: image.bitmap.height, color: 0x000000ff });
-    let greenImage = new Jimp({ width: image.bitmap.width, height: image.bitmap.height, color: 0x000000ff });
-    let blueImage = new Jimp({ width: image.bitmap.width, height: image.bitmap.height, color: 0x000000ff });
-    let alphaImage = new Jimp({ width: image.bitmap.width, height: image.bitmap.height, color: 0x000000ff });
-    image.scan((x, y, idx) => {
-      redImage.bitmap.data[idx] = image.bitmap.data[idx];
-      redImage.bitmap.data[idx+1] = image.bitmap.data[idx];
-      redImage.bitmap.data[idx+2] = image.bitmap.data[idx];
-      redImage.bitmap.data[idx+3] = 255;
+    const { data, width, height } = image.bitmap;
 
-      greenImage.bitmap.data[idx] = image.bitmap.data[idx+1];
-      greenImage.bitmap.data[idx+1] = image.bitmap.data[idx+1];
-      greenImage.bitmap.data[idx+2] = image.bitmap.data[idx+1];
-      greenImage.bitmap.data[idx+3] = 255;
+    const [red, green, blue, alpha] = [0, 1, 2, 3].map(c => {
+      const channel = new Jimp({ width, height });
+      const words = getWords(channel);
+      for (let i = 0; i < words.length; i++) {
+        words[i] = greyWord(data[i * 4 + c]);
+      }
+      return channel;
+    });
 
-      blueImage.bitmap.data[idx] = image.bitmap.data[idx+2];
-      blueImage.bitmap.data[idx+1] = image.bitmap.data[idx+2];
-      blueImage.bitmap.data[idx+2] = image.bitmap.data[idx+2];
-      blueImage.bitmap.data[idx+3] = 255;
-
-      alphaImage.bitmap.data[idx] = image.bitmap.data[idx+3];
-      alphaImage.bitmap.data[idx+1] = image.bitmap.data[idx+3];
-      alphaImage.bitmap.data[idx+2] = image.bitmap.data[idx+3];
-      alphaImage.bitmap.data[idx+3] = 255;
-    })
-
-    return {
-      red: redImage,
-      green: greenImage,
-      blue: blueImage,
-      alpha: alphaImage
-    }
+    return { red, green, blue, alpha };
   }
 
 

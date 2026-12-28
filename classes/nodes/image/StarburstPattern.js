@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import { Jimp } from "jimp";
 import InputNumber from '../InputNumber.js';
+import { getWords, greyWord } from '../../../lib/pixelOps.js';
 
 
 export default class StarburstPattern extends NodeImage {
@@ -52,8 +53,8 @@ export default class StarburstPattern extends NodeImage {
     height = Math.max(1, Math.round(height));
     rays = Math.max(2, Math.min(100, Math.round(rays)));
 
-    const image = new Jimp({ width, height, color: 0x000000ff });
-    const data = image.bitmap.data;
+    const image = new Jimp({ width, height });
+    const words = getWords(image);
     const cx = width / 2;
     const cy = height / 2;
     const sliceAngle = Math.PI / rays;
@@ -64,13 +65,7 @@ export default class StarburstPattern extends NodeImage {
         const dy = y - cy;
         let angle = Math.atan2(dy, dx) + Math.PI;
         const slice = Math.floor(angle / sliceAngle);
-        const v = (slice % 2 === 0) ? 255 : 0;
-
-        const idx = (y * width + x) * 4;
-        data[idx] = v;
-        data[idx + 1] = v;
-        data[idx + 2] = v;
-        data[idx + 3] = 255;
+        words[y * width + x] = greyWord((slice % 2 === 0) ? 255 : 0);
       }
     }
 

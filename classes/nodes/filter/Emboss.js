@@ -3,6 +3,7 @@ import EmbossProperties from './EmbossProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { convolve } from '../../../lib/pixelOps.js';
 
 
 export default class Emboss extends NodeImage {
@@ -39,7 +40,7 @@ export default class Emboss extends NodeImage {
         [-s, 1, s],
         [0, s, 2*s]
       ];
-      image.convolution(kernel);
+      convolve(image, kernel);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

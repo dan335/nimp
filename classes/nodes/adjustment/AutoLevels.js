@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import AutoLevelsProperties from './AutoLevelsProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { applyTables, createTable } from '../../../lib/pixelOps.js';
 
 export default class AutoLevels extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -24,29 +25,27 @@ export default class AutoLevels extends NodeImage {
       const data = image.bitmap.data;
 
       // First pass: find min/max per channel
-      let minR = 255, maxR = 0;
-      let minG = 255, maxG = 0;
-      let minB = 255, maxB = 0;
+      const min = [255, 255, 255];
+      const max = [0, 0, 0];
 
-      for (let i = 0; i < data.length; i += 4) {
-        minR = Math.min(minR, data[i]);
-        maxR = Math.max(maxR, data[i]);
-        minG = Math.min(minG, data[i+1]);
-        maxG = Math.max(maxG, data[i+1]);
-        minB = Math.min(minB, data[i+2]);
-        maxB = Math.max(maxB, data[i+2]);
+      // Find min/max per channel
+      for (let c = 0; c < 3; c++) {
+        let smallest = 255;
+        let largest = 0;
+        for (let i = c; i < data.length; i += 4) {
+          if (data[i] < smallest) smallest = data[i];
+          if (data[i] > largest) largest = data[i];
+        }
+        min[c] = smallest;
+        max[c] = largest;
       }
 
-      // Second pass: remap
-      const rangeR = maxR - minR || 1;
-      const rangeG = maxG - minG || 1;
-      const rangeB = maxB - minB || 1;
-
-      for (let i = 0; i < data.length; i += 4) {
-        data[i] = Math.round((data[i] - minR) / rangeR * 255);
-        data[i+1] = Math.round((data[i+1] - minG) / rangeG * 255);
-        data[i+2] = Math.round((data[i+2] - minB) / rangeB * 255);
-      }
+      // Remap to 0-255
+      const tables = min.map((smallest, c) => {
+        const range = max[c] - smallest || 1;
+        return createTable(value => Math.round((value - smallest) / range * 255));
+      });
+      applyTables(image, ...tables);
 
       this.image = image;
       super.run(inputThatTriggered);

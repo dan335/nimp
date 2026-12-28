@@ -3,6 +3,7 @@ import GaussianBlurProperties from './GaussianBlurProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { gaussianBlur } from '../../../lib/blur.js';
 
 
 export default class GaussianBlur extends NodeImage {
@@ -38,7 +39,7 @@ export default class GaussianBlur extends NodeImage {
       radius = Math.round(radius);
 
       const image = this.inputs[0].image.clone();
-      image.gaussian(radius);
+      gaussianBlur(image, radius);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

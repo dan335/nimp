@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import FlipHorizontalProperties from './FlipHorizontalProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 export default class FlipHorizontal extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -22,7 +23,11 @@ export default class FlipHorizontal extends NodeImage {
       this.runTimer = Date.now();
 
       const image = this.inputs[0].image.clone();
-      image.flip({ horizontal: true, vertical: false });
+      const words = getWords(image);
+      const { width, height } = image.bitmap;
+      for (let y = 0; y < height; y++) {
+        words.subarray(y * width, (y + 1) * width).reverse();
+      }
       this.image = image;
       super.run(inputThatTriggered);
 

@@ -61,34 +61,52 @@ export default class BilateralFilter extends NodeImage {
         }
       }
 
+      // the weight for every possible difference between two colors
+      const colorWeights = new Float64Array(3 * 255 * 255 + 1);
+      for (let i = 0; i < colorWeights.length; i++) {
+        colorWeights[i] = Math.exp(i * colorFactor);
+      }
+
+      const numWeights = spatialWeights.length;
+      const size = 2 * radius + 1;
+      const offsets = Int32Array.from(spatialWeights, (_, i) => {
+        return ((Math.floor(i / size) - radius) * w + i % size - radius) * 4;
+      });
+      const edgeOffsets = new Int32Array(numWeights);
+
       for (let y = 0; y < h; y++) {
+        const isEdgeRow = y < radius || y >= h - radius;
         for (let x = 0; x < w; x++) {
           const ci = (y * w + x) * 4;
           const cr = srcData[ci];
           const cg = srcData[ci + 1];
           const cb = srcData[ci + 2];
 
-          let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
-
-          for (let ky = -radius; ky <= radius; ky++) {
-            for (let kx = -radius; kx <= radius; kx++) {
-              const sx = Math.min(w - 1, Math.max(0, x + kx));
-              const sy = Math.min(h - 1, Math.max(0, y + ky));
-              const si = (sy * w + sx) * 4;
-
-              const dr = srcData[si] - cr;
-              const dg = srcData[si + 1] - cg;
-              const db = srcData[si + 2] - cb;
-              const colorDist = dr * dr + dg * dg + db * db;
-
-              const sIdx = (ky + radius) * (2 * radius + 1) + (kx + radius);
-              const weight = spatialWeights[sIdx] * Math.exp(colorDist * colorFactor);
-
-              sumR += srcData[si] * weight;
-              sumG += srcData[si + 1] * weight;
-              sumB += srcData[si + 2] * weight;
-              sumW += weight;
+          let used = offsets;
+          if (isEdgeRow || x < radius || x >= w - radius) {
+            used = edgeOffsets;
+            for (let i = 0; i < numWeights; i++) {
+              const sx = Math.min(w - 1, Math.max(0, x + i % size - radius));
+              const sy = Math.min(h - 1, Math.max(0, y + Math.floor(i / size) - radius));
+              edgeOffsets[i] = (sy * w + sx) * 4 - ci;
             }
+          }
+
+          let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+          for (let i = 0; i < numWeights; i++) {
+            const si = ci + used[i];
+            const r = srcData[si];
+            const g = srcData[si + 1];
+            const b = srcData[si + 2];
+            const dr = r - cr;
+            const dg = g - cg;
+            const db = b - cb;
+
+            const weight = spatialWeights[i] * colorWeights[dr * dr + dg * dg + db * db];
+            sumR += r * weight;
+            sumG += g * weight;
+            sumB += b * weight;
+            sumW += weight;
           }
 
           outData[ci] = Math.round(sumR / sumW);

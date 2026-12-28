@@ -2,6 +2,7 @@ import NodeImage from '../NodeImage.js';
 import ConvolutionCustomProperties from './ConvolutionCustomProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
+import { convolve } from '../../../lib/pixelOps.js';
 
 
 export default class ConvolutionCustom extends NodeImage {
@@ -31,7 +32,7 @@ export default class ConvolutionCustom extends NodeImage {
       for (let i = 0; i < size; i++) {
         kernel2d.push(this.kernel.slice(i * size, (i + 1) * size));
       }
-      image.convolution(kernel2d);
+      convolve(image, kernel2d);
       this.image = image;
       super.run(inputThatTriggered);
     } else {

@@ -5,6 +5,7 @@ import InputImage from '../InputImage.js';
 import { Jimp } from "jimp";
 const tinycolor = require("tinycolor2");
 import InputNumber from '../InputNumber.js';
+import { applyTables, createTable } from '../../../lib/pixelOps.js';
 
 
 export default class Levels extends NodeImage {
@@ -59,15 +60,7 @@ export default class Levels extends NodeImage {
 
 
   levels(image, min, max) {
-    const self = this;
-
-    image.scan(0, 0, image.bitmap.width, image.bitmap.height, function(x, y, idx) {
-      image.bitmap.data[idx] = self.adjustColor(image.bitmap.data[idx], min, max);
-      image.bitmap.data[idx+1] = self.adjustColor(image.bitmap.data[idx+1], min, max);
-      image.bitmap.data[idx+2] = self.adjustColor(image.bitmap.data[idx+2], min, max);
-    })
-
-    return image;
+    return applyTables(image, createTable(value => this.adjustColor(value, min, max)));
   }
 
 

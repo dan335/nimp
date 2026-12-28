@@ -4,6 +4,7 @@ import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
 import InputNumber from '../InputNumber.js';
 import { Jimp } from "jimp";
+import { fillRows, greyWord } from '../../../lib/pixelOps.js';
 
 
 
@@ -59,18 +60,17 @@ export default class Checker extends NodeImage {
       size = this.inputs[2].number;
     }
 
-    width = Math.max(1, width);
-    height = Math.max(1, height);
+    width = Math.max(1, Math.round(width));
+    height = Math.max(1, Math.round(height));
     size = Math.max(1, size);
 
     const image = new Jimp({ width, height });
 
-    image.scan((x, y, idx) => {
-      const val = (Math.floor(x / size) + Math.floor(y / size)) % 2 === 0 ? 255 : 0;
-      image.bitmap.data[idx] = val;
-      image.bitmap.data[idx+1] = val;
-      image.bitmap.data[idx+2] = val;
-      image.bitmap.data[idx+3] = 255;
+    fillRows(image, y => Math.floor(y / size) % 2, (y, words, start, w) => {
+      const row = Math.floor(y / size);
+      for (let x = 0; x < w; x++) {
+        words[start + x] = greyWord((Math.floor(x / size) + row) % 2 === 0 ? 255 : 0);
+      }
     });
 
     this.image = image;

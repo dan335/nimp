@@ -4,6 +4,7 @@ import SkewProperties from './SkewProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import InputImage from '../InputImage.js';
 import InputNumber from '../InputNumber.js';
+import { getWords } from '../../../lib/pixelOps.js';
 
 export default class Skew extends NodeImage {
   constructor(className, graph, x, y, settings) {
@@ -53,20 +54,17 @@ export default class Skew extends NodeImage {
       const w = image.bitmap.width;
       const h = image.bitmap.height;
       const result = new Jimp({ width: w, height: h });
-      const srcData = image.bitmap.data;
-      const dstData = result.bitmap.data;
+      const srcWords = getWords(image);
+      const dstWords = getWords(result);
 
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
           const srcX = Math.round(x - y * shearX);
           const srcY = Math.round(y - x * shearY);
           if (srcX >= 0 && srcX < w && srcY >= 0 && srcY < h) {
-            const srcIdx = (srcY * w + srcX) * 4;
-            const dstIdx = (y * w + x) * 4;
-            dstData[dstIdx] = srcData[srcIdx];
-            dstData[dstIdx+1] = srcData[srcIdx+1];
-            dstData[dstIdx+2] = srcData[srcIdx+2];
-            dstData[dstIdx+3] = srcData[srcIdx+3];
+            const srcIdx = srcY * w + srcX;
+            const dstIdx = y * w + x;
+            dstWords[dstIdx] = srcWords[srcIdx];
           }
         }
       }
