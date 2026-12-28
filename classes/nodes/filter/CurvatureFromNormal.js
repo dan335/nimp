@@ -53,7 +53,7 @@ export default class CurvatureFromNormal extends NodeImage {
           const nx = directions[srcData[(row + x) * 4]];
           const ny = directions[srcData[(row + x) * 4 + 1]];
           const nxR = directions[srcData[(row + Math.min(w - 1, x + 1)) * 4]];
-          const nyB = directions[srcData[(below + x) * 4]];
+          const nyB = directions[srcData[(below + x) * 4 + 1]];
 
           // Divergence = curvature
           const divergence = ((nxR - nx) + (nyB - ny)) * strength;
