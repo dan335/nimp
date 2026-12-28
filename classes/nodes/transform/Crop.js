@@ -75,9 +75,17 @@ export default class Crop extends NodeImage {
       width = Math.max(0, width);
       height = Math.max(0, height);
 
-      let image = this.inputs[0].image.clone();
-      image.crop({ x: cropX, y: cropY, w: width, h: height });
-      this.image = image;
+      const { width: srcWidth, height: srcHeight } = this.inputs[0].image.bitmap;
+
+      // jimp throws if the crop region is empty or entirely outside the image
+      if (width > 0 && height > 0 && cropX < srcWidth && cropY < srcHeight) {
+        const image = this.inputs[0].image.clone();
+        image.crop({ x: cropX, y: cropY, w: width, h: height });
+        this.image = image;
+      } else {
+        this.image = null;
+      }
+
       super.run(inputThatTriggered);
 
     } else {

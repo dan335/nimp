@@ -40,7 +40,7 @@ export default class Mask extends NodeImage {
       }
 
       let image = this.inputs[0].image.clone();
-      image.mask({ mask: this.inputs[1].image, x: maskX, y: maskY });
+      image.mask({ src: this.inputs[1].image, x: maskX, y: maskY });
       this.image = image;
       super.run(inputThatTriggered);
 

@@ -42,15 +42,11 @@ export default class ComplimentColor extends NodeColor {
 
 
   renderPreview() {
-    new Jimp(1, 1, this.color.toHex8String(), (error, image) => {
-      if (error) {
-        console.log(error);
-      } else {
-        image.getBuffer("image/jpeg").then(i => {
-          this.preview.setAttributeNS(null, 'href', 'data:image/jpeg;base64,'+i.toString('base64'));
-        });
-      }
-    })
+    const image = new Jimp({ width: 1, height: 1, color: this.color.toHex8String() });
+
+    image.getBuffer("image/jpeg").then(i => {
+      this.preview.setAttributeNS(null, 'href', 'data:image/jpeg;base64,'+i.toString('base64'));
+    });
   }
 
 

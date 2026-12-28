@@ -63,7 +63,7 @@ export default class Rotate extends NodeImage {
       if (background) {
         image.background = background;
       }
-      image.rotate(degrees);
+      image.rotate({ deg: degrees, mode: resize });
       this.image = image;
       super.run(inputThatTriggered);
     } else {

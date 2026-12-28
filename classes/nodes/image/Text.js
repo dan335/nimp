@@ -2,7 +2,7 @@ import NodeImage from '../NodeImage.js';
 import TextProperties from './TextProperties.jsx';
 import OutputImage from '../OutputImage.js';
 import OutputNumber from '../OutputNumber.js';
-import { Jimp, HorizontalAlign, VerticalAlign } from "jimp";
+import { Jimp, HorizontalAlign, VerticalAlign, loadFont, measureText, measureTextHeight } from "jimp";
 import InputString from '../InputString.js';
 import InputNumber from '../InputNumber.js';
 
@@ -73,17 +73,18 @@ export default class Text extends NodeImage {
       string = this.inputs[2].string;
     }
 
-    Jimp.loadFont(this.font).then(font => {
+    loadFont(this.font).then(font => {
       if (!hasWidth) {
-        width = Jimp.measureText(font, string);
+        width = measureText(font, string);
       }
 
       if (!hasHeight) {
-        height = Jimp.measureTextHeight(font, string, width);
+        height = measureTextHeight(font, string, width);
       }
 
       const image = new Jimp({ width, height, color: 0x00000000 });
-      image.print({ font, x: 0, y: 0, text: string, maxWidth: width, maxHeight: height });
+      const text = { text: string, alignmentX: this.alignmentX, alignmentY: this.alignmentY };
+      image.print({ font, x: 0, y: 0, text, maxWidth: width, maxHeight: height });
       this.image = image;
       super.run(inputThatTriggered);
     }).catch(error => {

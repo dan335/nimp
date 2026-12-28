@@ -82,6 +82,9 @@ export default class NodeImage extends Node {
 
 
   renderPreview() {
+    // debounced, so the image may have been cleared since this was scheduled
+    if (!this.image) return;
+
     const image = this.image.clone().resize({ w: settings.nodeWidth });
     image.getBuffer("image/png").then(i => {
       this.preview.setAttributeNS(null, 'href', 'data:image/png;base64,'+i.toString('base64'));

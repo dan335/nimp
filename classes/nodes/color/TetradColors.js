@@ -54,40 +54,35 @@ export default class TetradColors extends NodeColor {
 
 
   renderPreview() {
-    new Jimp(2, 2, this.color.toHex8String(), (error, image) => {
-      if (error) {
-        console.log(error);
-      } else {
+    const image = new Jimp({ width: 2, height: 2, color: this.color.toHex8String() });
 
-        const c0 = this.colors[0].toRgb();
-        image.bitmap.data[0] = c0.r;
-        image.bitmap.data[1] = c0.g;
-        image.bitmap.data[2] = c0.b;
-        image.bitmap.data[3] = 255;
+    const c0 = this.colors[0].toRgb();
+    image.bitmap.data[0] = c0.r;
+    image.bitmap.data[1] = c0.g;
+    image.bitmap.data[2] = c0.b;
+    image.bitmap.data[3] = 255;
 
-        const c1 = this.colors[1].toRgb();
-        image.bitmap.data[4] = c1.r;
-        image.bitmap.data[5] = c1.g;
-        image.bitmap.data[6] = c1.b;
-        image.bitmap.data[7] = 255;
+    const c1 = this.colors[1].toRgb();
+    image.bitmap.data[4] = c1.r;
+    image.bitmap.data[5] = c1.g;
+    image.bitmap.data[6] = c1.b;
+    image.bitmap.data[7] = 255;
 
-        const c2 = this.colors[2].toRgb();
-        image.bitmap.data[8] = c2.r;
-        image.bitmap.data[9] = c2.g;
-        image.bitmap.data[10] = c2.b;
-        image.bitmap.data[11] = 255;
+    const c2 = this.colors[2].toRgb();
+    image.bitmap.data[8] = c2.r;
+    image.bitmap.data[9] = c2.g;
+    image.bitmap.data[10] = c2.b;
+    image.bitmap.data[11] = 255;
 
-        const c3 = this.colors[3].toRgb();
-        image.bitmap.data[12] = c3.r;
-        image.bitmap.data[13] = c3.g;
-        image.bitmap.data[14] = c3.b;
-        image.bitmap.data[15] = 255;
+    const c3 = this.colors[3].toRgb();
+    image.bitmap.data[12] = c3.r;
+    image.bitmap.data[13] = c3.g;
+    image.bitmap.data[14] = c3.b;
+    image.bitmap.data[15] = 255;
 
-        image.getBuffer("image/jpeg").then(i => {
-          this.preview.setAttributeNS(null, 'href', 'data:image/jpeg;base64,'+i.toString('base64'));
-        });
-      }
-    })
+    image.getBuffer("image/jpeg").then(i => {
+      this.preview.setAttributeNS(null, 'href', 'data:image/jpeg;base64,'+i.toString('base64'));
+    });
   }
 
 
