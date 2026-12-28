@@ -1,5 +1,6 @@
 module.exports = {
   testEnvironment: 'node',
+  testTimeout: 60000,  // starting MongoDB can be slow
   transform: {
     '\\.[jt]sx?$': ['babel-jest', {
       presets: [

@@ -1,3 +1,4 @@
+import '../helpers/fakeDocument.js';
 import Graph from '../../classes/Graph.js';
 import NumberInput from '../../classes/nodes/number/Number.js';
 import AddNumbers from '../../classes/nodes/number/AddNumbers.js';

@@ -15,7 +15,7 @@ const dev = process.env.NODE_ENV !== "production";
 const nextApp = next({ dev });
 const handle = nextApp.getRequestHandler();
 const session = require("express-session");
-const MongoStore = require("connect-mongodb-session")(session);
+const { MongoStore } = require("connect-mongo");
 
 // const uri = process.env.MONGO_URL;
 // const options = {
@@ -29,12 +29,7 @@ const MongoStore = require("connect-mongodb-session")(session);
 //let clientPromise = mongoClient.connect()
 
 console.log("Connecting to Mongo...");
-mongoClient.connect((error) => {
-  if (error) {
-    console.error("Error connecting to mongodb.", error);
-    process.exit(1); // fail fast so you see the error
-  }
-
+mongoClient.connect().then(() => {
   console.log("Preparing Next...");
   nextApp
     .prepare()
@@ -56,10 +51,10 @@ mongoClient.connect((error) => {
       //   collection: "sessions",
       // });
 
-      let store = new MongoStore({
-        uri: MONGO_URL,
-        collection: "sessions",
-        // databaseName: "nimp", // only needed if your URI has no /db at the end
+      let store = MongoStore.create({
+        client: mongoClient, // uses the db at the end of MONGO_URL
+        collectionName: "sessions",
+        stringify: false, // keeps user._id an ObjectId
       });
 
       store.on("error", function (error) {
@@ -107,4 +102,7 @@ mongoClient.connect((error) => {
       console.error("Next prepare failed:", err);
       process.exit(1);
     });
+}, (error) => {
+  console.error("Error connecting to mongodb.", error);
+  process.exit(1); // fail fast so you see the error
 });

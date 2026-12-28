@@ -1,3 +1,7 @@
+import './fakeDocument.js';
+// the node classes and settings.js import each other.  settings.js has to be first
+import '../../lib/settings.js';
+
 export function createMockGraph() {
   const noop = () => {};
   return {

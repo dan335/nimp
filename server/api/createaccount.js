@@ -2,7 +2,7 @@ const bcrypt = require('bcryptjs');
 
 
 module.exports = function(app) {
-  app.post('/api/createaccount', (req, res, next) => {
+  app.post('/api/createaccount', async (req, res) => {
 
     if (!req.body.username || !req.body.username.length) {
       return res.status(500).send('Username required.');
@@ -41,38 +41,27 @@ module.exports = function(app) {
 
     const collection = req.app.locals.db.collection('users');
 
-    collection.findOne({email:req.body.email.toLowerCase().trim()}, {}, (error, result) => {
-      if (error) {
-        return res.status(500).send('Database error.');
-      } else {
-        if (result) {
-          return res.status(500).send('A user with this email already exists.');
-        } else {
+    try {
+      const email = req.body.email.toLowerCase().trim();
 
-          bcrypt.hash(req.body.password1, 10, (error, hash) => {
-            if (error) {
-              return res.status(500).send('Error hashing password.');
-            } else {
-              const data = {
-                username: req.body.username.trim(),
-                email: req.body.email.toLowerCase().trim(),
-                createdAt: new Date(),
-                password: hash
-              };
-
-              collection.insertOne(data, {}, (error, result) => {
-                if (error) {
-                  return res.status(500).send('Error inserting user into db.');
-                } else {
-                  data._id = result.insertedId;
-                  req.session.user = data;
-                  res.status(200).end();
-                }
-              })
-            }
-          })
-        }
+      if (await collection.findOne({email:email})) {
+        return res.status(500).send('A user with this email already exists.');
       }
-    })
+
+      const data = {
+        username: req.body.username.trim(),
+        email: email,
+        createdAt: new Date(),
+        password: await bcrypt.hash(req.body.password1, 10)
+      };
+
+      const result = await collection.insertOne(data);
+      data._id = result.insertedId;
+      req.session.user = data;
+      res.status(200).end();
+    } catch (error) {
+      console.error(error);
+      res.status(500).send('Error creating account.');
+    }
   })
 }

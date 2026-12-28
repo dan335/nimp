@@ -13,7 +13,8 @@ async function setupTestApp() {
   mongod = await MongoMemoryServer.create();
   const uri = mongod.getUri();
 
-  mongoClient = new MongoClient(uri);
+  // the driver imports os dynamically, which doesn't work in jest
+  mongoClient = new MongoClient(uri, { runtimeAdapters: { os: require('os') } });
   await mongoClient.connect();
   db = mongoClient.db('nimp_test');
 
